@@ -68,6 +68,8 @@ details h4{margin:0 0 4px;font-size:18px}
 code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhere;font-size:14px}
 .st{font-weight:800}
 .st.ok{color:var(--ok)}
+.remote .ctl,.remote #bPause,.remote #bRestart,.remote #scrMsg,.remote .bar,.remote .time,.remote #offTip{display:none!important}
+.remote #now{order:2}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 /* editor */
 #ed{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;display:none}
@@ -95,7 +97,9 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
 <header>
  <h1>Frambu's <span>Karaoke</span></h1>
  <div class="row" style="margin:0">
+  <span class="note st ok" id="roomTag" style="margin:0" hidden></span>
   <span class="note" id="scrMsg" style="margin:0">Pantalla de la tele cerrada</span>
+  <button id="bCel">Usar el celu</button>
   <button class="go" id="bScreen">Abrir pantalla de la tele</button>
  </div>
 </header>
@@ -161,6 +165,13 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
     <div class="row"><button class="go" id="spConn">Conectar Spotify</button><button id="spOut" hidden>Desconectar</button></div>
     <p class="note">En tu app de Spotify, en «Redirect URIs», tiene que estar esta dirección exacta: <code id="spRed"></code></p>
     <p class="note">Usalo en la compu con Chrome o Edge: el navegador del celular no puede reproducir con Spotify.</p>
+   </section>
+   <section id="roomBox">
+    <h4>El celu como control remoto</h4>
+    <p class="note" style="margin-top:0" id="roomMsg">Dejá esta compu conectada a la tele y anotá a la gente desde el celu. La fila se comparte entre los dos.</p>
+    <div id="roomQr" style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin-top:10px" hidden></div>
+    <p class="note" id="roomLink" hidden></p>
+    <div class="row"><button class="go" id="bRoom">Conectar el celu</button><button id="bRoomOff" hidden>Desconectar el celu</button></div>
    </section>
    <section>
     <h4>Tus letras</h4>
@@ -230,7 +241,7 @@ const DEMO={uri:'demo',src:'demo',title:'Arroz con leche',artist:'Canción tradi
 const K='karaoke:v1';
 const S={queue:[],done:[],size:100,vol:85,seq:1,pl:''};
 try{Object.assign(S,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}try{syncQ()}catch(e){}};
 let OWN={};try{OWN=JSON.parse(localStorage.getItem(K+':letras')||'{}')}catch(e){}// uri -> {lrc,title,artist}
 const saveOwn=()=>{try{localStorage.setItem(K+':letras',JSON.stringify(OWN))}catch(e){}ownMsg()};
 const ownMsg=()=>{const n=Object.keys(OWN).length;$('ownMsg').textContent=n?`Corregiste ${n} letra${n>1?'s':''}. Quedan guardadas en esta compu; bajate una copia de vez en cuando por las dudas.`:'Las letras que corrijas quedan guardadas en esta compu.'};
@@ -297,6 +308,7 @@ const spInit=async()=>{const qs=new URLSearchParams(location.search);
  else if(qs.get('error')){spStatus('Spotify no dio permiso.');history.replaceState(null,'',RED)}
  spRender();if(!sp.tok){$('cfg').open=true;return}
  loadPlaylists();
+ if(isRemote()){spStatus('Spotify conectado. Desde el celu elegís las canciones; la música suena en la compu.',true);return}
  spStatus('Conectando el reproductor…');
  window.onSpotifyWebPlaybackSDKReady=()=>{const pl=new Spotify.Player({name:APP,getOAuthToken:cb=>spTok().then(cb).catch(()=>spStatus('Se venció la conexión: tocá Desconectar y volvé a conectar.')),volume:S.vol/100});
   pl.addListener('ready',({device_id})=>{sp.dev=device_id;sp.pl=pl;spRender()});
@@ -368,7 +380,7 @@ $('queue').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+
  else if(b.dataset.a==='dn')[Q[i+1],Q[i]]=[Q[i],Q[i+1]];
  else if(b.dataset.a==='x')Q.splice(i,1);
  else if(b.dataset.a==='ed')return openEd(Q[i]);
- else if(b.dataset.a==='go'){const [it]=Q.splice(i,1);Q.unshift(it);save();return startNext()}
+ else if(b.dataset.a==='go'){const [it]=Q.splice(i,1);Q.unshift(it);save();return isRemote()?cmd('next'):startNext()}
  save();renderQueue();renderNow();pub()};
 $('done').onclick=e=>{const b=e.target.closest('button');if(!b)return;const it=S.done.find(x=>x.id===b.dataset.id);if(!it)return;
  if(b.dataset.a==='ed')openEd(it);else addItem(it)};
@@ -391,7 +403,7 @@ const mkFollow=it=>({kind:'follow',dur:it.dur,start(){},now:()=>(fol.pos+(fol.pl
  seek(t){fol.pos=t*1000;fol.at=performance.now();api('/me/player/seek?position_ms='+Math.round(t*1000),{method:'PUT'}).catch(()=>{})},
  vol(v){api('/me/player/volume?volume_percent='+Math.round(v*100),{method:'PUT'}).catch(()=>{})},stop(){}});
 let polling=false;
-const follow=async()=>{if(polling||!sp.tok||ed||cur?.mode==='count')return;polling=true;
+const follow=async()=>{if(polling||!sp.tok||ed||cur?.mode==='count'||isRemote())return;polling=true;
  try{const j=await api('/me/player/currently-playing');const t0=performance.now();const tr=trackOf(j?.item);
   if(!tr||!j)return;
   if(cur&&cur.it.uri===tr.uri){if(cur.eng?.kind==='follow'){fol.pos=j.progress_ms;fol.at=t0;fol.playing=j.is_playing;cur.userPaused=!j.is_playing;renderNow()}return}
@@ -429,8 +441,8 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
  if(cur!==me)return;me.mode='sing';renderNow();pub()};
 const finish=()=>{if(!cur||cur.mode!=='sing')return;stopCur();cur.mode='end';S.done.push(cur.it);save();renderQueue();renderNow();pub()};
 const endAll=()=>{if(!cur)return;stopCur();if(cur.mode==='count')S.queue.unshift(cur.it);cur=null;save();renderQueue();renderNow();pub()};
-$('bNext').onclick=()=>startNext();
-$('bStop').onclick=()=>{if(cur?.mode==='sing')finish();else endAll()};
+$('bNext').onclick=()=>isRemote()?cmd('next'):startNext();
+$('bStop').onclick=()=>{if(isRemote()&&!cur)return cmd('stop');if(cur?.mode==='sing')finish();else endAll()};
 $('bPause').onclick=()=>{if(!cur?.eng||cur.mode!=='sing')return;if(cur.userPaused){cur.userPaused=false;cur.eng.resume()}else{cur.userPaused=true;cur.eng.pause()}renderNow();setTimeout(pubT,200)};
 $('bRestart').onclick=()=>{if(!cur?.eng||cur.mode!=='sing')return;cur.eng.seek(0);if(cur.userPaused){cur.userPaused=false;cur.eng.resume()}if(!cur.sync)cur.i=0;renderNow();setTimeout(pub,200)};
 const offShow=()=>{const o=cur?.off||0;$('oVal').textContent=o?`Letra ${o>0?'+':''}${o.toFixed(1)} s`:'Letra a tiempo';$('offTip').hidden=!o};
@@ -447,12 +459,13 @@ addEventListener('keydown',e=>{if(ed||e.target.closest('input,select,textarea')|
 
 const renderLine=()=>{if(!cur||cur.mode!=='sing')return;const c=cur.L[cur.i],n=cur.L[cur.i+1];
  $('nLine').innerHTML=`<b>${esc(c?.x||(cur.i<0?'♪ Intro…':'♪'))}</b><span>${esc(n?.x||'')}</span>`};
-const renderNow=()=>{const c=cur;const sing=c?.mode==='sing';
+const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='sing';
  ['bPause','bRestart'].forEach(id=>$(id).disabled=!sing);$('bStop').disabled=!c;
  $('bStop').textContent=c?.mode==='end'?'Cerrar':c?.mode==='count'?'Cancelar':'Terminar';
  $('bPause').textContent=sing&&c.userPaused?'Seguir':'Pausa';
  $('lBox').hidden=!(sing&&!c.sync);offShow();fShow();
  $('bNext').textContent=c&&c.mode!=='end'?'Pasar al siguiente':'Que cante el siguiente';
+ if(!c&&isRemote()&&RN&&RN.mode){$('nState').textContent=RN.mode==='count'?'Preparándose… (en la compu)':RN.mode==='end'?'Terminó':'Cantando ahora (en la compu)';$('nWho').textContent=RN.who||RN.title;$('nSong').textContent=`${RN.title} · ${RN.artist}`;$('nBar').style.width='0';$('nT').textContent=$('nD').textContent='';say('La letra se ve en la tele.');$('bStop').disabled=false;$('bStop').textContent='Terminar';$('bNext').textContent='Que cante el siguiente';return}
  if(!c){$('nState').textContent='Nadie cantando';const q=S.queue[0];$('nWho').textContent=q?`Sigue: ${q.who}`:'¡Anotá a la primera persona!';
   $('nSong').textContent=q?`${q.title} · ${q.artist}`:'Cuando haya gente en la fila, tocá «Que cante el siguiente».';
   $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
@@ -531,6 +544,44 @@ const edTick=()=>{if(!ed||!ed.eng||!ed.playing)return;const t=ed.eng.now();
 /* copia de letras */
 $('bExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(OWN,null,1)],{type:'application/json'}));a.download='mis-letras-karaoke.json';a.click()};
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());let n=0;for(const[k,v]of Object.entries(o))if(v&&typeof v.lrc==='string'){OWN[k]=v;n++}saveOwn();$('ownMsg').textContent=`Cargué ${n} letras. `+$('ownMsg').textContent}catch(err){$('ownMsg').textContent='Ese archivo no es una copia de letras.'}e.target.value=''};
+
+/* ---------- celu como control remoto (sala compartida por ntfy.sh, sin cuentas) ---------- */
+const DEV=Math.random().toString(36).slice(2,8);const T0=Date.now();
+const ROOM={code:'',ver:0,es:null};let RN=null,applying=false;
+try{ROOM.code=localStorage.getItem(K+':sala')||''}catch(e){}
+{const h=new URLSearchParams(location.hash.slice(1));if(h.get('sala')){ROOM.code=h.get('sala');if(h.get('cid')&&!sp.cid){sp.cid=h.get('cid');spSave()}try{localStorage.setItem(K+':sala',ROOM.code)}catch(e){}history.replaceState(null,'',location.pathname+location.search)}}
+const isRemote=()=>!!ROOM.code&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const topic=()=>'frambu-karaoke-'+ROOM.code;
+const pack=async o=>{const cs=new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('deflate-raw'));const b=new Uint8Array(await new Response(cs).arrayBuffer());let t='';b.forEach(x=>t+=String.fromCharCode(x));return 'fk1:'+btoa(t)};
+const unpack=async str=>{if(!str.startsWith('fk1:'))return null;const b=Uint8Array.from(atob(str.slice(4)),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text())};
+const send=async o=>{if(!ROOM.code)return;try{await fetch('https://ntfy.sh/'+topic(),{method:'POST',body:await pack({...o,v:Date.now(),from:DEV})})}catch(e){}};
+const slim=x=>({id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
+const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:S.done.slice(-10).map(slim)})};
+const syncQ=()=>{if(!ROOM.code||applying)return;clearTimeout(syncQ.t);syncQ.t=setTimeout(sendQ,250)};
+let lastNow='';
+const pubNow=()=>{if(!ROOM.code||isRemote())return;const n=cur?{mode:cur.mode,who:cur.it.who,title:cur.it.title,artist:cur.it.artist}:{};const k=JSON.stringify(n);if(k===lastNow)return;lastNow=k;send({t:'now',now:n})};
+const cmd=async c=>{if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd',c});$('nState').textContent='Enviado a la compu…'};
+const onMsg=async d=>{if(!d||d.from===DEV)return;
+ if(d.t==='q'&&d.v>ROOM.ver){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);save();applying=false;renderQueue();renderNow();pub()}
+ else if(d.t==='now'){RN=d.now;if(isRemote())renderNow()}
+ else if(d.t==='cmd'&&d.v>T0&&!isRemote()&&spOn()){if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish();else endAll()}}};
+const listen=()=>{ROOM.es?.close();if(!ROOM.code)return;
+ const es=ROOM.es=new EventSource(`https://ntfy.sh/${topic()}/sse?since=12h`);
+ es.onmessage=async e=>{try{const m=JSON.parse(e.data);if(m.event&&m.event!=='message')return;onMsg(await unpack(m.message||''))}catch(err){}}};
+const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
+const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
+ $('roomTag').textContent=isRemote()?'Control remoto conectado':'Celu conectado';
+ const link=on?`${RED}#sala=${ROOM.code}&cid=${encodeURIComponent(sp.cid)}`:'';
+ $('roomLink').hidden=$('roomQr').hidden=!on||isRemote();
+ if(!on){$('roomMsg').textContent='Dejá esta compu conectada a la tele y anotá a la gente desde el celu. La fila se comparte entre los dos.';return}
+ if(isRemote()){$('roomMsg').textContent='Este celu maneja la fila de la compu. Lo que anotes acá aparece allá y en la tele.';return}
+ $('roomMsg').textContent='Escaneá el código con la cámara del celu (o abrí el link) y en el celu conectá tu Spotify. Después anotás a la gente desde ahí.';
+ $('roomLink').innerHTML=`<a href="${esc(link)}" target="_blank" rel="noopener">Link para el celu</a>`;
+ try{await qrLib();const q=qrcode(0,'M');q.addData(link);q.make();$('roomQr').innerHTML=q.createSvgTag({cellSize:5,margin:2})}catch(e){$('roomQr').hidden=true}};
+$('bRoom').onclick=()=>{ROOM.code=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');try{localStorage.setItem(K+':sala',ROOM.code)}catch(e){}listen();syncQ();lastNow='';pubNow();roomRender();$('cfg').open=true};
+$('bRoomOff').onclick=()=>{ROOM.es?.close();ROOM.code='';try{localStorage.removeItem(K+':sala')}catch(e){}roomRender();renderNow()};
+$('bCel').onclick=()=>{if(!ROOM.code)$('bRoom').click();$('cfg').open=true;$('roomBox').scrollIntoView({behavior:'smooth',block:'center'})};
+listen();roomRender();setInterval(roomRender,5000);
 
 renderQueue();renderNow();ownMsg();findHint();pub();spInit();
 }
