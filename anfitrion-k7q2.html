@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cantabingo</title>
+<meta name="claude:search" content="Cantabingo es un bingo musical con karaoke para fiestas y eventos. El anfitrión sortea canciones en una pantalla grande, los jugadores marcan cartones de 5x5 con títulos de canciones, en papel o en el celular, y quien gana pasa al micrófono a cantar con la letra en pantalla, sincronizada desde archivos .lrc. Arma la partida según la cantidad de participantes y la duración, con un código para jugar desde el celular. Incluye cartones imprimibles, verificación de ganadores y turno de karaoke. Estilo boliche nocturno en bordó, rosa y amarillo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2a0716;--pan:#430d25;--pan2:#5a1432;--ink:#fff3f6;--mute:#f2b8cb;--pink:#ff4f8b;--lem:#ffe14d;--ok:#7dffb0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+a{color:var(--lem)}
+button,select,input,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:8px 18px;border-radius:999px;border:0;background:var(--pan2);color:var(--ink);font-weight:800;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--lem);outline-offset:2px}
+button.go{background:var(--lem);color:#2a0716}
+button.hot{background:var(--pink);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{background:#fff;color:#2a0716;border:0;border-radius:12px;padding:10px 12px;min-height:44px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px max(4vw,16px);background:var(--pan);border-bottom:4px solid var(--pink)}
+header h1{font-size:34px;color:var(--lem)}
+header h1 span{color:var(--pink)}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+nav a{padding:10px 14px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:800;min-height:44px;display:inline-flex;align-items:center}
+nav a.on{background:var(--pink)}
+main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px}
+.view{display:none}.view.on{display:block}
+.stage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--pan);border-radius:24px;padding:22px}
+.show{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center}
+@media(max-width:520px){.show{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
+.ball{width:clamp(130px,22vw,200px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff6b8 0,var(--lem) 35%,#e0a800 100%);box-shadow:0 18px 0 -6px rgba(0,0,0,.35),inset -10px -14px 0 rgba(0,0,0,.12);display:grid;place-items:center}
+.ball div{width:58%;aspect-ratio:1;border-radius:50%;background:#fff;color:#2a0716;display:grid;place-items:center;font:800 clamp(36px,6vw,60px)/1 "Baloo 2",sans-serif;box-shadow:inset 0 -6px 0 rgba(0,0,0,.08)}
+@media(prefers-reduced-motion:no-preference){.ball.spin{animation:sp .6s ease-out}@keyframes sp{from{transform:rotate(-200deg) scale(.7)}to{transform:none}}}
+.now small{color:var(--mute);font-weight:800}
+.now h2{font-size:clamp(32px,4.4vw,52px);margin:6px 0 4px}
+.now .art{font-size:20px;color:var(--mute)}
+.bar{height:14px;background:var(--bg);border-radius:99px;overflow:hidden;margin:16px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--pink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.links a{font-weight:800}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:14px}
+.board div{background:var(--pan2);border-radius:12px;padding:8px 10px;font-size:14px;line-height:1.25;opacity:.55}
+.board div.on{background:var(--lem);color:#2a0716;opacity:1;font-weight:800}
+.board div b{display:block;font-size:13px;opacity:.75}
+h3{font-size:26px;margin-bottom:10px}
+.card{container-type:inline-size;background:#fff;color:#2a0716;border-radius:18px;padding:12px;border:4px solid var(--pink);max-width:520px;margin-inline:auto;break-inside:avoid}
+.ch{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 8px}
+.ch b{font:800 24px/1 "Baloo 2",sans-serif;color:var(--pink)}
+.ch span{font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.cell{aspect-ratio:1;border:2px solid #f1c3d3;border-radius:8px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:3px;font-size:13px;line-height:1.1;font-weight:800;overflow:hidden;position:relative}
+.cell small{font-weight:400;font-size:13px;opacity:.7;margin-top:2px}
+@container (max-width:480px){.cell small{display:none}.cell{aspect-ratio:auto;min-height:64px}}.cell span{hyphens:auto;overflow-wrap:break-word}
+.cell.joker{background:var(--pink);color:#fff;border-color:var(--pink)}
+.cell.on{background:var(--lem);border-color:#e0a800}
+.cell.joker.on{background:#c2185b}
+.cell.on::after{content:"";position:absolute;inset:10%;border:4px solid rgba(255,79,139,.7);border-radius:50%}
+.cell.win{outline:3px solid #2a0716;outline-offset:-3px}
+.cf{font-size:13px;text-align:right;padding-top:6px;opacity:.7}
+.tap .cell{cursor:pointer}
+.res{margin:12px 0;font-weight:800;font-size:20px}
+.res.yes{color:var(--ok)}.res.no{color:var(--mute)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin-top:18px}
+.cards .card{max-width:none}
+textarea{width:100%;min-height:360px;font-size:15px;line-height:1.5}
+label{font-weight:800}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+ol.rules{padding-left:22px;margin:0}ol.rules li{margin-bottom:8px}
+.ov{position:fixed;inset:0;background:var(--pink);color:#fff;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;overflow:auto}
+.ov.on{display:flex}
+.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
+.ov h2{font-size:clamp(44px,9vw,110px);color:var(--lem);text-shadow:0 6px 0 #2a0716}
+.ov p{font-size:22px;font-weight:800;max-width:36ch}
+.ov ul{list-style:none;padding:0;margin:10px 0 20px;display:grid;gap:10px;width:min(560px,100%)}
+.ov li{background:#2a0716;border-radius:16px;padding:12px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;font-weight:800;text-align:left}
+.ov li a{white-space:nowrap}
+#bingoOv{background:var(--lem);color:#2a0716}
+#bingoOv h2{color:var(--pink);text-shadow:0 6px 0 #2a0716}
+#lyrOv{background:#140309}
+#lyrOv .lp,#lyrOv .ln{font:700 clamp(20px,3.4vw,36px)/1.2 "Baloo 2",sans-serif;color:var(--mute);opacity:.6;max-width:24ch;margin:10px 0}
+#lyrOv .lc{font:800 clamp(34px,6.5vw,84px)/1.08 "Baloo 2",sans-serif;color:var(--lem);max-width:18ch;margin:10px 0;min-height:1.1em}
+#lyrOv .lt{color:var(--pink);font-weight:800;font-size:20px;margin-bottom:18px}
+.ov .row{justify-content:center}
+.ov li .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#lyrOv .tval{font-weight:800;color:var(--lem);min-width:8em;text-align:center}
+.form{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 14px;align-items:center}
+@media(max-width:460px){.form{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;gap:8px;align-items:center;background:var(--pan2);border-radius:999px;padding:8px 14px;min-height:44px;font-weight:700;cursor:pointer}
+.chip span{color:var(--mute);font-size:14px}
+.chip input{width:20px;height:20px;min-height:0;accent-color:var(--pink)}
+.code{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin:4px 0 16px}
+.code span{color:var(--mute);font-weight:800}
+.code b{font:800 clamp(40px,6vw,64px)/1 "Baloo 2",sans-serif;color:var(--lem);letter-spacing:.04em}
+.steps{display:grid;gap:10px}
+.steps div{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:12px;align-items:center;background:var(--pan2);border-radius:16px;padding:10px 14px}
+.steps b{font:800 34px/1 "Baloo 2",sans-serif;color:var(--pink);text-align:center}
+.gamebar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;background:var(--pink);border-radius:20px;padding:12px 22px;margin-bottom:24px;font-weight:800}
+.gamebar b{font:800 40px/1 "Baloo 2",sans-serif;color:var(--lem);text-shadow:0 3px 0 #2a0716;letter-spacing:.04em}
+.gamebar a{color:#fff}
+details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center;gap:8px}
+ul.songs{columns:2 220px;padding-left:18px;margin:4px 0 12px}
+ul.songs li{break-inside:avoid;margin-bottom:4px}ul.songs span{color:var(--mute)}
+.sorp{background:var(--pan2);border-radius:16px;padding:12px 16px;font-weight:700}
+.board div.left{opacity:1;background:transparent;border:2px dashed var(--pink);font-weight:800}
+@media print{
+ header,nav,.noprint,.ov{display:none!important}
+ body,main{background:#fff;color:#000;padding:0}
+ .view{display:none!important}#v-cartones{display:block!important}
+ .cards{grid-template-columns:1fr 1fr;gap:10mm}
+ .card{border-color:#000}.ch b{color:#000}.cell.joker{background:#000}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1 id="logo">Canta<span>bingo</span></h1>
+ <nav id="nav">
+  <a href="#partida">Armar partida</a>
+  <a href="#anfitrion">Pantalla del anfitrión</a>
+  <a href="#cartones">Cartones</a>
+  <a href="#jugar">Jugar desde el celu</a>
+  <a href="#base">Base de canciones</a>
+ </nav>
+</header>
+<main>
+
+<section class="view" id="v-partida">
+ <div class="two">
+  <div class="box">
+   <h3>Armá la partida</h3>
+   <p class="note" style="margin-top:0">Decime cuánta gente juega y cuánto dura el juego, y la app elige cuántas canciones usar para que el cartón lleno salga cerca del final.</p>
+   <div class="form">
+    <label for="fP">Participantes</label><input id="fP" type="number" min="1" max="300" value="30">
+    <label for="fD">Duración del juego</label><select id="fD"><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60" selected>1 hora</option><option value="90">1 hora y media</option><option value="120">2 horas</option></select>
+    <label for="fC">Cuánto suena cada canción</label><select id="fC"><option value="15">15 segundos</option><option value="20">20 segundos</option><option value="30" selected>30 segundos</option><option value="45">45 segundos</option><option value="60">1 minuto</option><option value="90">1 minuto y medio</option></select>
+    <label for="fK">Karaoke de cada ganador</label><select id="fK"><option value="3">3 minutos</option><option value="4" selected>4 minutos</option><option value="5">5 minutos</option></select>
+   </div>
+   <p style="font-weight:800;margin:18px 0 6px">Estilos de música</p>
+   <div class="chips" id="fCats"></div>
+   <label class="chip" style="margin-top:16px"><input type="checkbox" id="fS" checked> Modo sorpresa: no mostrar qué canciones salieron elegidas</label>
+   <div class="row"><button class="go" id="bPlan">Armar partida</button></div>
+  </div>
+  <div class="box" id="plan">
+   <h3>Tu partida</h3>
+   <p class="note" style="margin-top:0">Todavía no armaste ninguna. Completá los datos y tocá «Armar partida».</p>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-anfitrion">
+ <div class="gamebar" id="gamebar"></div>
+ <div class="stage">
+  <div class="box">
+   <div class="show">
+    <div class="ball" id="ball"><div id="ballN">0</div></div>
+    <div class="now">
+     <small id="cnt">Canción 0 de 0</small>
+     <h2 id="ttl">¡Arranquemos!</h2>
+     <div class="art" id="art">Tocá «Sortear canción» para empezar.</div>
+    </div>
+   </div>
+   <div class="bar"><i id="bar"></i></div>
+   <div class="note" id="tnote">Cada canción suena unos segundos y se adivina sin ver el título.</div>
+   <div class="row">
+    <button class="go" id="bDraw">Sortear canción</button>
+    <button id="bRev">Revelar título</button>
+    <button id="bStop">Cortar música</button>
+    <button id="bUndo">Deshacer</button>
+    <button id="bNew">Reiniciar sorteo</button>
+   </div>
+   <div class="row links" id="links"></div>
+   <div class="row">
+    <label for="clip">Duración</label>
+    <select id="clip"><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option><option value="90">90 s</option></select>
+    <label for="revM">Revelar título</label>
+    <select id="revM"><option value="0">A mano</option><option value="-1">Al terminar la canción</option><option value="10">A los 10 s</option><option value="20">A los 20 s</option><option value="1">Apenas sale</option></select>
+   </div>
+  </div>
+  <div class="box">
+   <h3>Verificar cartón</h3>
+   <div class="row" style="margin-top:0">
+    <input id="vNum" type="number" min="1" max="999" placeholder="N° de cartón" style="width:150px">
+    <select id="pat"><option value="linea">Línea</option><option value="lleno">Cartón lleno</option></select>
+    <button class="hot" id="bVer">Verificar</button>
+   </div>
+   <div class="res" id="vRes"></div>
+   <div id="vCard"></div>
+   <div class="row"><button class="go" id="bKar" hidden>Pasar al karaoke</button></div>
+  </div>
+ </div>
+ <div class="box" style="margin-top:24px">
+  <h3>Canciones de la partida</h3>
+  <p class="note" style="margin-top:0">En amarillo, las que ya salieron, de la última a la primera.</p>
+  <div class="board" id="board"></div>
+ </div>
+</section>
+
+<section class="view" id="v-cartones">
+ <div class="box noprint">
+  <h3>Cartones para imprimir</h3>
+  <div class="row" style="margin-top:0">
+   <label for="cFrom">Desde el N°</label><input id="cFrom" type="number" min="1" value="1" style="width:100px">
+   <label for="cN">Cantidad</label><input id="cN" type="number" min="1" max="200" value="12" style="width:100px">
+   <button class="go" id="bCards">Generar</button>
+  </div>
+  <p class="note">Cada cartón lleva el código de la partida. El mismo número da el mismo cartón en papel y en el celular, así que podés mezclar las dos formas en la misma partida. Para imprimir, abrí esta página en pantalla completa y usá Imprimir del navegador (Ctrl+P o Cmd+P): salen dos cartones por hoja.</p>
+ </div>
+ <div class="cards" id="cards"></div>
+</section>
+
+<section class="view" id="v-jugar">
+ <div class="two">
+  <div class="box">
+   <h3>Mi cartón</h3>
+   <div class="form">
+    <label for="pCode">Código de partida</label><input id="pCode" type="text" autocomplete="off" autocapitalize="characters" placeholder="Lo ves en la pantalla grande">
+    <label for="pNum">N° de cartón</label><input id="pNum" type="number" min="1" max="999" placeholder="Te lo da el anfitrión">
+   </div>
+   <div class="row"><button class="go" id="bMine">Ver mi cartón</button></div>
+   <p class="res no" id="pErr" style="font-size:16px"></p>
+   <div id="pCard" class="tap" style="margin-top:10px"></div>
+   <p class="note" id="pTip" hidden>Tocá una canción para marcarla. El comodín del centro se marca solo si cantaste un estribillo.</p>
+   <div class="row"><button class="hot" id="bBingo" hidden>¡Bingo!</button><button id="bClear" hidden>Borrar marcas</button></div>
+  </div>
+  <div class="box">
+   <h3>Cómo se juega</h3>
+   <ol class="rules">
+    <li>Suena una canción unos segundos, sin título. Si está en tu cartón, marcala.</li>
+    <li>El comodín del centro vale solo si te animás a cantar un estribillo.</li>
+    <li><b>Línea</b> (horizontal, vertical o diagonal): gritá «¡Bingo!». Para cobrar, cantás en karaoke una canción de tu línea, con la letra en pantalla.</li>
+    <li><b>Cartón lleno:</b> gran final. El ganador elige el tema del cierre.</li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-base">
+ <div class="two">
+  <div class="box">
+   <h3>Base de canciones</h3>
+   <p class="note" style="margin-top:0" id="baseSum"></p>
+   <input id="bq" type="search" placeholder="Buscar por canción o artista" style="width:100%;margin:10px 0">
+   <div id="baseList"></div>
+  </div>
+  <div>
+   <div class="box" id="spBox">
+    <h3>Spotify</h3>
+    <p>Conectá tu Spotify Premium y la música suena sola. Al sortear, la canción arranca y corta en el tiempo elegido, y en el karaoke suena completa con la letra sincronizada.</p>
+    <label for="spCid">Client ID de tu app de Spotify</label>
+    <input id="spCid" type="text" autocomplete="off" spellcheck="false" style="width:100%;margin-top:8px" placeholder="Lo copiás del panel de desarrolladores de Spotify">
+    <div class="row"><button class="go" id="spConn">Conectar Spotify</button><button id="spOut" hidden>Desconectar</button></div>
+    <p class="note" id="spMsg"></p>
+    <p class="note">Funciona desde la página publicada en tu sitio, no desde la vista previa de Claude. Usalo en la compu: el navegador del celular no puede reproducir con Spotify.</p>
+   </div>
+   <div class="box" style="margin-top:24px">
+    <h3>Música propia (MP3)</h3>
+    <p>Cargá tus MP3 y la app los conecta solos con las canciones de la base, por el nombre del archivo. Por ejemplo, «Soda Stereo - De música ligera.mp3». Las que tengan archivo suenan directo al sortearlas, y las que no, te dan el link a Spotify o YouTube.</p>
+    <label for="files">Elegir archivos de audio</label>
+    <input id="files" type="file" accept="audio/*" multiple style="width:100%;margin-top:8px">
+    <p class="note" id="fMsg">Los archivos no se suben a ningún lado: si cerrás la página, hay que volver a elegirlos.</p>
+   </div>
+   <div class="box" style="margin-top:24px">
+    <h3>Letras para el karaoke</h3>
+    <p>Cargá archivos <b>.lrc</b> (sincronizados: avanzan solos con la música) o <b>.txt</b> (avanzás vos línea por línea), con el nombre de la canción. Por ejemplo, «Persiana americana.lrc».</p>
+    <label for="lfiles">Elegir archivos de letra</label>
+    <input id="lfiles" type="file" accept=".lrc,.txt,text/plain" multiple style="width:100%;margin-top:8px">
+    <p class="note" id="lyMsg"></p>
+    <div class="row"><button id="bDemo">Probar la pantalla de letras</button></div>
+   </div>
+   <div class="box" style="margin-top:24px">
+    <details>
+     <summary>Jugar con una lista propia</summary>
+     <p class="note">Sirve para un evento especial, por ejemplo con las canciones de los novios. Escribí una por línea con el formato «Título — Artista», 24 como mínimo. Ojo: con una lista propia se juega solo con cartones impresos, porque los celulares no la conocen.</p>
+     <textarea id="list"></textarea>
+     <div class="row"><button class="go" id="bOwn">Usar esta lista</button><span id="lMsg" class="note" style="margin:0"></span></div>
+    </details>
+   </div>
+  </div>
+ </div>
+</section>
+</main>
+
+<div class="ov" id="karOv" role="dialog" aria-label="Turno de karaoke">
+ <h2>¡Al micrófono!</h2>
+ <p id="karWho"></p>
+ <ul id="karList"></ul>
+ <button class="go" id="bKarX">Volver al bingo</button>
+</div>
+<div class="ov" id="lyrOv" role="dialog" aria-label="Letra de karaoke">
+ <div class="lt" id="lyrT"></div>
+ <div class="lp" id="lyrP"></div>
+ <div class="lc" id="lyrC"></div>
+ <div class="ln" id="lyrN"></div>
+ <div class="row">
+  <button id="lyBack">Anterior</button>
+  <button class="go" id="lyPlay">Pausa</button>
+  <button id="lyNext">Siguiente</button>
+  <button class="hot" id="lyX">Cerrar</button>
+ </div>
+ <div class="row" id="tono" hidden>
+  <button id="tDown">Más grave</button>
+  <span id="tVal" class="tval">Tono original</span>
+  <button id="tUp">Más agudo</button>
+ </div>
+ <p class="note" id="lyHint"></p>
+</div>
+<div class="ov" id="bingoOv" role="dialog" aria-label="Bingo">
+ <h2>¡BINGO!</h2>
+ <p id="bingoWho"></p>
+ <button class="hot" id="bBingoX">Cerrar</button>
+</div>
+
+<script>
+{
+const APP='Cantabingo';
+const CATS=[['R','Rock nacional y en español'],['P','Pop latino'],['C','Cumbia y cuarteto'],['U','Urbano y reggaetón'],['E','Clásicos en inglés'],['B','Baladas y románticas']];
+const BASE_TXT=`R|De música ligera|Soda Stereo
+R|Persiana americana|Soda Stereo
+R|En la ciudad de la furia|Soda Stereo
+R|Cuando pase el temblor|Soda Stereo
+R|Mil horas|Los Abuelos de la Nada
+R|Costumbres argentinas|Los Abuelos de la Nada
+R|Y dale alegría a mi corazón|Fito Páez
+R|Mariposa tecknicolor|Fito Páez
+R|Ciudad de pobres corazones|Fito Páez
+R|Matador|Los Fabulosos Cadillacs
+R|Vasos vacíos|Los Fabulosos Cadillacs
+R|Flaca|Andrés Calamaro
+R|Crimen|Gustavo Cerati
+R|Puente|Gustavo Cerati
+R|La guitarra|Los Auténticos Decadentes
+R|Loco (Tu forma de ser)|Los Auténticos Decadentes
+R|Demoliendo hoteles|Charly García
+R|Promesas sobre el bidet|Charly García
+R|Nos siguen pegando abajo|Charly García
+R|Rasguña las piedras|Sui Generis
+R|Sólo le pido a Dios|León Gieco
+R|Tan solo|Los Piojos
+R|Como Alí|Los Piojos
+R|Sin documentos|Los Rodríguez
+R|Lamento boliviano|Enanitos Verdes
+R|La muralla verde|Enanitos Verdes
+R|Cuando seas grande|Miguel Mateos
+R|Loco un poco|Turf
+R|Tren al sur|Los Prisioneros
+R|Devuélveme a mi chica|Hombres G
+R|Lobo hombre en París|La Unión
+R|Rayando el sol|Maná
+R|Labios compartidos|Maná
+R|Clavado en un bar|Maná
+R|La flaca|Jarabe de Palo
+P|Livin' la vida loca|Ricky Martin
+P|La copa de la vida|Ricky Martin
+P|Despacito|Luis Fonsi
+P|Bailando|Enrique Iglesias
+P|Vivir mi vida|Marc Anthony
+P|La bilirrubina|Juan Luis Guerra
+P|Ojalá que llueva café|Juan Luis Guerra
+P|La gozadera|Gente de Zona
+P|Hasta la raíz|Natalia Lafourcade
+P|Corazón espinado|Santana y Maná
+P|Muchachos|La Mosca
+P|Para no verte más|La Mosca
+P|Macarena|Los del Río
+P|Olvídame y pega la vuelta|Pimpinela
+P|Ciega, sordomuda|Shakira
+P|Hips Don't Lie|Shakira
+P|Waka Waka|Shakira
+P|La tortura|Shakira
+P|Color esperanza|Diego Torres
+P|A Dios le pido|Juanes
+P|La camisa negra|Juanes
+P|Aserejé|Las Ketchup
+P|Torero|Chayanne
+P|Provócame|Chayanne
+P|La bicicleta|Carlos Vives y Shakira
+P|Mi tierra|Gloria Estefan
+P|Ni una sola palabra|Paulina Rubio
+P|Amor a la mexicana|Thalía
+P|La bomba|King África
+C|Amor clasificado|Rodrigo
+C|Soy cordobés|Rodrigo
+C|Lo mejor del amor|Rodrigo
+C|No me arrepiento de este amor|Gilda
+C|Fuiste|Gilda
+C|Corazón valiente|Gilda
+C|Se te ve la tanga|Damas Gratis
+C|Me vas a extrañar|Damas Gratis
+C|Mentirosa|Ráfaga
+C|Nunca me faltes|Antonio Ríos
+C|Cómo te voy a olvidar|Los Ángeles Azules
+C|El listón de tu pelo|Los Ángeles Azules
+C|Corazón mentiroso|Karina
+C|Llorarás más de diez veces|Leo Mattioli
+C|La cola|Los Palmeras
+C|Llegamos los pibes chorros|Pibes Chorros
+U|Gasolina|Daddy Yankee
+U|Tusa|Karol G
+U|Provenza|Karol G
+U|Quédate|Bizarrap y Quevedo
+U|Session 53|Bizarrap y Shakira
+U|Mi gente|J Balvin
+U|Felices los 4|Maluma
+U|Hawái|Maluma
+U|Dákiti|Bad Bunny
+U|Tití me preguntó|Bad Bunny
+U|Tal vez|Paulo Londra
+U|Adán y Eva|Paulo Londra
+U|Mamichula|Trueno y Nicki Nicole
+U|Miénteme|Tini y María Becerra
+U|Cupido|Tini
+U|Despechá|Rosalía
+U|Malamente|Rosalía
+U|Danza Kuduro|Don Omar
+U|Taki Taki|DJ Snake
+U|Calma|Pedro Capó
+U|El perdón|Nicky Jam y Enrique Iglesias
+U|Hasta el amanecer|Nicky Jam
+E|Dancing Queen|ABBA
+E|Mamma Mia|ABBA
+E|Waterloo|ABBA
+E|I Will Survive|Gloria Gaynor
+E|Bohemian Rhapsody|Queen
+E|Don't Stop Me Now|Queen
+E|We Will Rock You|Queen
+E|Billie Jean|Michael Jackson
+E|Thriller|Michael Jackson
+E|Wannabe|Spice Girls
+E|Sweet Caroline|Neil Diamond
+E|Livin' on a Prayer|Bon Jovi
+E|Girls Just Want to Have Fun|Cyndi Lauper
+E|Valerie|Amy Winehouse
+E|Shallow|Lady Gaga
+E|I Wanna Dance with Somebody|Whitney Houston
+E|Uptown Funk|Mark Ronson y Bruno Mars
+E|Like a Prayer|Madonna
+E|Hey Jude|The Beatles
+E|Twist and Shout|The Beatles
+E|YMCA|Village People
+E|Don't Stop Believin'|Journey
+E|Africa|Toto
+E|Wake Me Up Before You Go-Go|Wham!
+E|Take On Me|a-ha
+E|Total Eclipse of the Heart|Bonnie Tyler
+E|Single Ladies|Beyoncé
+E|Rolling in the Deep|Adele
+E|Shake It Off|Taylor Swift
+E|Wonderwall|Oasis
+E|I Want It That Way|Backstreet Boys
+E|Hotel California|Eagles
+B|Entra en mi vida|Sin Bandera
+B|Corazón partío|Alejandro Sanz
+B|Tiempo de vals|Chayanne
+B|Querida|Juan Gabriel
+B|Hasta que te conocí|Juan Gabriel
+B|El triste|José José
+B|Mi historia entre tus dedos|Gianluca Grignani
+B|Te amo|Franco De Vita
+B|Tu cárcel|Los Bukis
+B|Amor eterno|Rocío Dúrcal
+B|Como la flor|Selena
+B|Bidi bidi bom bom|Selena
+B|La incondicional|Luis Miguel
+B|Ahora te puedes marchar|Luis Miguel
+B|Historia de taxi|Ricardo Arjona
+B|Si no te hubieras ido|Marco Antonio Solís
+B|La soledad|Laura Pausini
+B|Mientes|Camila`;
+const BASE=BASE_TXT.split('\n').map(l=>{const [c,t,a]=l.split('|');return{c,t,a}});
+const K='cantabingo:v2';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const q=s=>encodeURIComponent(s);
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const hash=s=>{let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const shuffle=(arr,r)=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr};
+const sLabel=s=>s.a?`${s.t} — ${s.a}`:s.t;
+
+let st={sorp:true,revM:0,plan:{P:30,D:60,C:30,K:4,cats:63},game:null,drawn:[],rev:false,show:false,clip:30,pat:'linea',marks:{},cFrom:1,cN:33,pc:'',pk:'',own:''};
+let songs=[],H=0,audio={},audioF={},lyr={},snd=null,tStart=0,tRaf=0,draft=null;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+
+/* código de partida: semilla, estilos y cantidad de canciones */
+const pool=cats=>BASE.map((s,i)=>i).filter(i=>cats&(1<<CATS.findIndex(c=>c[0]===BASE[i].c)));
+const enc=(seed,cats,n)=>((seed*64+cats)*128+(n-25)).toString(36).toUpperCase();
+const dec=code=>{const v=parseInt(String(code).trim().replace(/[^0-9a-z]/gi,''),36);if(!(v>=0))return null;
+ const n=v%128+25,cats=Math.floor(v/128)%64,seed=Math.floor(v/8192);const p=pool(cats);if(!cats||p.length<n)return null;
+ return{code:enc(seed,cats,n),ids:shuffle(p,rng(seed*977+cats)).slice(0,n)}};
+const songsOf=g=>g.own?g.own.split('\n').map(s=>s.trim()).filter(Boolean).map(l=>{const p=l.split(/\s[—–-]\s/);return{t:p[0],a:p.slice(1).join(' — ')}}):g.ids.map(i=>BASE[i]);
+const keyOf=list=>hash(list.map(s=>s.t+'|'+s.a).join('\n'));
+const card=(k,list=songs,h=H)=>{const ix=shuffle(list.map((_,i)=>i),rng(k*7919+h)).slice(0,24);ix.splice(12,0,-1);return ix};
+const LINES=[];for(let i=0;i<5;i++){LINES.push([0,1,2,3,4].map(j=>i*5+j));LINES.push([0,1,2,3,4].map(j=>j*5+i))}LINES.push([0,6,12,18,24],[4,8,12,16,20]);
+const cardHTML=(k,on,win=new Set(),list=songs,h=H,code=st.game?.code)=>{const c=card(k,list,h);return `<div class="card"><div class="ch"><b>${APP}</b><span>Cartón N° ${k}</span></div><div class="grid">${c.map((s,i)=>`<div class="cell ${s<0?'joker':''} ${on(i,s)?'on':''} ${win.has(i)?'win':''}" data-i="${i}">${s<0?'Comodín karaoke':`<span>${esc(list[s].t)}</span><small>${esc(list[s].a)}</small>`}</div>`).join('')}</div><div class="cf">Partida ${esc(code||'')}</div></div>`};
+
+/* simulación: en qué canción sale la primera línea y el primer cartón lleno */
+const sim=(N,P,T=36)=>{let L=0,F=0;const r=rng(N*31+P),pos=new Array(N),ix=[...Array(N).keys()],cp=Math.min(P,300);
+ for(let t=0;t<T;t++){shuffle(ix,r);ix.forEach((v,i)=>pos[v]=i+1);let mL=1e9,mF=1e9;
+  for(let p=0;p<cp;p++){const c=ix.slice();for(let i=0;i<24;i++){const j=i+Math.floor(r()*(N-i));[c[i],c[j]]=[c[j],c[i]]}
+   const cell=c.slice(0,24).map(v=>pos[v]);cell.splice(12,0,0);
+   let f=0;for(const x of cell)if(x>f)f=x;if(f<mF)mF=f;
+   for(const l of LINES){let m=0;for(const x of l)if(cell[x]>m)m=cell[x];if(m<mL)mL=m}}
+  L+=mL;F+=mF}
+ return{L:L/T,F:F/T}};
+const plan=()=>{const P=Math.max(1,Math.min(300,parseInt($('fP').value,10)||1)),D=+$('fD').value,C=+$('fC').value,Km=+$('fK').value;
+ let cats=0;document.querySelectorAll('#fCats input').forEach((x,i)=>{if(x.checked)cats|=1<<i});
+ st.plan={P,D,C,K:Km,cats};st.sorp=$('fS').checked;save();
+ const avail=pool(cats);
+ if(avail.length<30){$('plan').innerHTML=`<h3>Tu partida</h3><p class="res no">Con esos estilos hay ${avail.length} canciones. Elegí más estilos: hacen falta al menos 30.</p>`;return}
+ const per=C+12,A=Math.floor((D*60-2*Km*60)/per);
+ const max=Math.min(152,avail.length);let lo=30,hi=max,warn='';
+ if(A<22){hi=30;warn='Con ese tiempo no llega a salir un cartón lleno. Probá con más minutos o con canciones más cortas.'}
+ else if(sim(max,P).F<A){lo=max;warn=`Aun con ${max} canciones, el cartón lleno sale antes de tiempo. Te va a sobrar un rato: podés hacer una segunda ronda con otra partida.`}
+ else while(hi-lo>1){const m=(lo+hi)>>1;sim(m,P).F<A?lo=m:hi=m}
+ const N=lo<max&&!warn?hi:lo;
+ const seed=Math.floor(Math.random()*9999);
+ draft={...dec(enc(seed,cats,N)),est:sim(N,P,60),per,Km,P,seed,cats,N};
+ renderPlan()};
+const mins=s=>{const m=Math.round(s/60);return m<1?'menos de 1 minuto':m===1?'1 minuto':`${m} minutos`};
+const renderPlan=()=>{if(!draft)return;const d=draft,e=d.est,list=d.ids.map(i=>BASE[i]);
+ const tL=Math.round(e.L)*d.per,tF=Math.round(e.F)*d.per+d.Km*60,extra=Math.ceil(d.P*1.1);
+ $('plan').innerHTML=`<h3>Tu partida</h3>
+ <div class="code"><span>Código</span><b>${esc(d.code)}</b></div>
+ <div class="steps">
+  <div><b>${d.N}</b><span>canciones en juego</span></div>
+  <div><b>${Math.round(e.L)}</b><span>canciones hasta la primera línea, cerca del minuto ${Math.round(tL/60)}</span></div>
+  <div><b>${Math.round(e.F)}</b><span>canciones hasta el cartón lleno, cerca del minuto ${Math.round(tF/60)}, con el karaoke incluido</span></div>
+  <div><b>${extra}</b><span>cartones para imprimir: tus ${d.P} participantes y un 10% de más</span></div>
+ </div>
+ ${d.warn?`<p class="res no" style="font-size:16px">${esc(d.warn)}</p>`:''}
+ <p class="note">Son estimaciones sobre la base de que todos marcan bien. Cada canción cuenta ${d.per} segundos entre que suena y se marca.</p>
+ <div class="row"><button class="go" id="bUse">Usar esta partida</button><button id="bReroll">Otras canciones</button></div>
+ ${st.sorp?`<p class="sorp">Modo sorpresa: ${d.N} canciones al azar de ${esc(CATS.filter((c,i)=>d.cats&(1<<i)).map(c=>c[1].toLowerCase()).join(', '))}. Nadie ve cuáles son hasta que suenan.</p>`:''}
+ <details style="margin-top:14px" ${st.sorp?'hidden':''}><summary>Ver las ${d.N} canciones</summary><div class="board">${list.map(s=>`<div class="on" style="opacity:1"><b>${esc(s.a)}</b>${esc(s.t)}</div>`).join('')}</div></details>`;
+ $('bUse').onclick=useDraft;$('bReroll').onclick=()=>{const s=Math.floor(Math.random()*9999);Object.assign(draft,dec(enc(s,draft.cats,draft.N)),{seed:s});renderPlan()}};
+const setGame=g=>{stopSnd();st.game=g;st.drawn=[];st.rev=false;songs=songsOf(g);H=keyOf(songs);save()};
+const useDraft=()=>{const d=draft;setGame({code:d.code,ids:d.ids});st.clip=st.plan.C;st.cFrom=1;st.cN=Math.min(200,Math.ceil(d.P*1.1));st.pc=d.code;save();renderAll();location.hash='anfitrion'};
+
+/* anfitrión */
+const audKey=i=>{const s=songs[i];if(!s)return null;const t=norm(s.t),a=norm(s.a).split(' ')[0]||'';if(t.length<3)return null;
+ const ks=Object.keys(audio).filter(k=>(' '+k+' ').includes(' '+t+' '));return ks.length?ks.find(k=>a&&k.includes(a))||ks[0]:null};
+const aud=i=>audio[audKey(i)]||null;
+const audF=i=>audioF[audKey(i)]||null;
+const renderHost=()=>{
+ const g=st.game;$('gamebar').innerHTML=g?`<span>Código de partida</span><b>${esc(g.code)}</b><span>${songs.length} canciones${g.own?' · lista propia, solo cartones impresos':' · los jugadores lo escriben en <a href="./" target="_blank" rel="noopener">la página de jugadores</a>'}</span>`:`<span>Todavía no hay partida.</span><a href="#partida">Armar una</a>`;
+ const n=st.drawn.length,last=st.drawn[n-1];
+ $('ballN').textContent=n;$('cnt').textContent=`Canción ${n} de ${songs.length}`;
+ if(n===0){$('ttl').textContent='¡Arranquemos!';$('art').textContent=g?'Tocá «Sortear canción» para empezar.':'Primero armá la partida.';$('links').innerHTML=''}
+ else{const s=songs[last];
+  if(st.rev){$('ttl').textContent=s.t;$('art').textContent=s.a}else{$('ttl').textContent='¿Qué canción es?';$('art').textContent='Escuchá y marcá tu cartón'}
+  $('links').innerHTML=aud(last)?'<span class="note" style="margin:0">Suena desde tu archivo</span>':spOn()?'<span class="note" style="margin:0">Suena en Spotify</span>':`<span>Buscala en:</span><a href="https://open.spotify.com/search/${q(sLabel(s))}" target="_blank" rel="noopener">Spotify</a><a href="https://www.youtube.com/results?search_query=${q(sLabel(s))}" target="_blank" rel="noopener">YouTube</a><span class="note" style="margin:0">${esc(sLabel(s))}</span>`}
+ $('bRev').textContent=st.rev?'Ocultar título':'Revelar título';
+ $('bRev').disabled=$('bUndo').disabled=n===0;$('bDraw').disabled=!g||n>=songs.length;
+ $('clip').value=st.clip;$('revM').value=st.revM;$('pat').value=st.pat;
+ const set=new Set(st.drawn);
+ $('board').innerHTML=st.drawn.slice().reverse().map((i,j)=>`<div class="on"><b>${n-j}</b>${j===0&&!st.rev?'¿Qué canción es?':esc(songs[i].t)}</div>`).join('')+(st.sorp?(songs.length>n?`<div class="left">${songs.length-n} canciones por salir. Son sorpresa.</div>`:''):songs.map((s,i)=>set.has(i)?'':`<div>${esc(s.t)}</div>`).join(''))};
+const stopSnd=()=>{cancelAnimationFrame(tRaf);if(snd){snd.pause();snd=null}spPause()};
+const tick=()=>{const el=(performance.now()-tStart)/1000,p=Math.min(1,el/st.clip);
+ if(!st.rev&&((st.revM>1&&el>=st.revM)||(st.revM===-1&&p>=1))){st.rev=true;save();renderHost()}$('bar').style.width=p*100+'%';
+ $('tnote').textContent=p<1?`Quedan ${Math.ceil(st.clip*(1-p))} segundos`:'¡Tiempo! ¿La tenían?';
+ if(p<1)tRaf=requestAnimationFrame(tick);else{if(snd){snd.pause();snd=null}if(!ly)spPause()}};
+const play=i=>{stopSnd();tStart=performance.now();const u=aud(i);
+ if(u){snd=new Audio(u);snd.addEventListener('loadedmetadata',()=>{if(snd&&isFinite(snd.duration))snd.currentTime=Math.max(0,Math.min(30,snd.duration-st.clip))},{once:true});snd.play().catch(()=>{})}
+ else if(spOn())spPlay(i).catch(e=>{$('tnote').textContent=e.message});
+ tick()};
+$('bDraw').onclick=()=>{sp.pl?.activateElement?.();const left=songs.map((_,i)=>i).filter(i=>!st.drawn.includes(i));if(!left.length)return;
+ const i=left[Math.floor(Math.random()*left.length)];st.drawn.push(i);st.rev=st.revM===1;save();renderHost();
+ const b=$('ball');b.classList.remove('spin');void b.offsetWidth;b.classList.add('spin');play(i)};
+$('bRev').onclick=()=>{st.rev=!st.rev;save();renderHost()};
+$('bStop').onclick=()=>{stopSnd();$('tnote').textContent='Música cortada'};
+$('bUndo').onclick=()=>{stopSnd();st.drawn.pop();st.rev=true;save();renderHost();$('bar').style.width='0'};
+let armed=0;
+$('bNew').onclick=()=>{const b=$('bNew');if(!armed){armed=setTimeout(()=>{armed=0;b.textContent='Reiniciar sorteo'},3000);b.textContent='¿Seguro? Tocá de nuevo';return}
+ clearTimeout(armed);armed=0;b.textContent='Reiniciar sorteo';stopSnd();st.drawn=[];st.rev=false;save();renderHost();$('bar').style.width='0';$('vRes').textContent='';$('vCard').innerHTML='';$('bKar').hidden=true;$('tnote').textContent='Sorteo reiniciado, mismos cartones.'};
+$('clip').onchange=e=>{st.clip=+e.target.value;save()};
+$('revM').onchange=e=>{st.revM=+e.target.value;save()};
+$('pat').onchange=e=>{st.pat=e.target.value;save()};
+
+let karK=0,karCells=[];
+$('bVer').onclick=()=>{const k=parseInt($('vNum').value,10),r=$('vRes');if(!(k>0)||!st.game){r.className='res no';r.textContent=st.game?'Escribí un número de cartón':'Primero armá la partida';return}
+ const c=card(k),set=new Set(st.drawn),hit=i=>c[i]<0||set.has(c[i]);
+ const wins=st.pat==='lleno'?(c.every((_,i)=>hit(i))?[c.map((_,i)=>i)]:[]):LINES.filter(l=>l.every(hit));
+ const win=new Set(wins.flat());
+ $('vCard').innerHTML=cardHTML(k,(i,s)=>s<0||set.has(s),win);
+ if(wins.length){r.className='res yes';r.textContent=st.pat==='lleno'?`¡Cartón lleno! El N° ${k} gana.`:`¡Línea válida! El N° ${k} gana.`;karK=k;karCells=[...win].map(i=>c[i]).filter(s=>s>=0);$('bKar').hidden=false}
+ else{const best=Math.max(...LINES.map(l=>l.filter(hit).length));r.className='res no';r.textContent=st.pat==='lleno'?`Todavía no: marcó ${c.filter((_,i)=>hit(i)).length} de 25.`:`Todavía no: su mejor línea tiene ${best} de 5.`;$('bKar').hidden=true}};
+$('bKar').onclick=()=>{stopSnd();$('karWho').textContent=`Cartón N° ${karK}: para cobrar, elegí una canción de tu ${st.pat==='lleno'?'cartón':'línea'} y cantala.`;
+ $('karList').innerHTML=karCells.map(i=>`<li><span>${esc(sLabel(songs[i]))}</span><span class="acts">${findLyr(i)||spOn()?`<button class="go" data-sing="${i}">Cantar con letra</button>`:''}<a href="https://www.youtube.com/results?search_query=${q(sLabel(songs[i])+' letra')}" target="_blank" rel="noopener">Video con letra</a></span></li>`).join('');
+ $('karOv').classList.add('on');$('bKarX').focus()};
+$('karList').onclick=e=>{const b=e.target.closest('[data-sing]');if(b)sing(+b.dataset.sing)};
+$('bKarX').onclick=()=>$('karOv').classList.remove('on');
+
+/* cartones */
+const renderCards=()=>{if(!st.game){$('cards').innerHTML='<p class="note">Primero armá la partida: los cartones dependen de las canciones elegidas.</p>';return}
+ const f=Math.max(1,parseInt($('cFrom').value,10)||1),n=Math.min(200,Math.max(1,parseInt($('cN').value,10)||1));st.cFrom=f;st.cN=n;save();
+ $('cards').innerHTML=Array.from({length:n},(_,j)=>cardHTML(f+j,()=>false)).join('')};
+$('bCards').onclick=renderCards;
+
+/* jugador */
+let mine=null;
+const renderMine=()=>{const err=$('pErr');err.textContent='';const k=parseInt(st.pk,10);
+ const hide=()=>{$('pCard').innerHTML='';$('bBingo').hidden=$('bClear').hidden=$('pTip').hidden=true;mine=null};
+ if(!st.pc||!(k>0))return hide();
+ const g=dec(st.pc);if(!g){err.textContent='Ese código no existe. Revisalo en la pantalla grande.';return hide()}
+ const list=songsOf(g),h=keyOf(list);mine={k,key:g.code+':'+k};
+ const m=new Set(st.marks[mine.key]||[]);$('pCard').innerHTML=cardHTML(k,i=>m.has(i),new Set(),list,h,g.code);$('bBingo').hidden=$('bClear').hidden=$('pTip').hidden=false};
+$('bMine').onclick=()=>{st.pc=$('pCode').value.trim().toUpperCase();st.pk=$('pNum').value;save();renderMine()};
+$('pCard').onclick=e=>{const c=e.target.closest('.cell');if(!c||!mine)return;const i=+c.dataset.i;const m=new Set(st.marks[mine.key]||[]);m.has(i)?m.delete(i):m.add(i);st.marks[mine.key]=[...m];save();c.classList.toggle('on')};
+$('bClear').onclick=()=>{if(mine)delete st.marks[mine.key];save();renderMine()};
+$('bBingo').onclick=()=>{$('bingoWho').textContent=`Cartón N° ${st.pk}, partida ${st.pc}. Mostrale esta pantalla al anfitrión.`;$('bingoOv').classList.add('on');$('bBingoX').focus()};
+$('bBingoX').onclick=()=>$('bingoOv').classList.remove('on');
+
+/* base */
+const renderBase=()=>{const qq=norm($('bq').value);
+ $('baseSum').textContent=`${BASE.length} canciones en ${CATS.length} estilos. ¿Querés sumar o sacar canciones? Pasame la lista en el chat y actualizo la base.`;
+ $('baseList').innerHTML=CATS.map(([c,name])=>{const l=BASE.filter(s=>s.c===c&&(!qq||norm(s.t+' '+s.a).includes(qq)));
+  return l.length?`<details ${qq?'open':''}><summary>${esc(name)} <span class="note">${l.length}</span></summary><ul class="songs">${l.map(s=>`<li><b>${esc(s.t)}</b> <span>${esc(s.a)}</span></li>`).join('')}</ul></details>`:''}).join('')||'<p class="note">No encontré nada con esa búsqueda.</p>'};
+$('bq').oninput=renderBase;
+$('files').onchange=e=>{const fs=[...e.target.files];fs.forEach(f=>{const k=norm(f.name.replace(/\.[^.]+$/,''));audio[k]=URL.createObjectURL(f);audioF[k]=f});
+ const hit=BASE.filter(s=>{const t=norm(s.t);return t.length>2&&Object.keys(audio).some(k=>(' '+k+' ').includes(' '+t+' '))}).length;
+ $('fMsg').textContent=`Cargaste ${fs.length} archivos. ${hit} canciones de la base ya tienen su música.`;renderHost()};
+$('bOwn').onclick=()=>{const t=$('list').value,n=t.split('\n').map(s=>s.trim()).filter(Boolean).length;
+ if(n<24){$('lMsg').textContent=`Hay ${n} canciones: faltan ${24-n}.`;return}
+ st.own=t;const g={own:t,code:'P'+keyOf(songsOf({own:t})).toString(36).slice(-4).toUpperCase()};setGame(g);renderAll();$('lMsg').textContent='Lista propia en juego.';location.hash='anfitrion'};
+
+/* letras */
+try{lyr=JSON.parse(localStorage.getItem('cantabingo:v1:lyr')||'{}')}catch(e){}
+const DEMO=`[00:01.0]Arroz con leche, me quiero casar
+[00:05.0]con una señorita de San Nicolás,
+[00:09.0]que sepa coser, que sepa bordar,
+[00:13.0]que sepa abrir la puerta para ir a jugar.
+[00:17.5]Con esta sí, con esta no,
+[00:21.0]con esta señorita me caso yo.
+[00:25.0]¡Ahora cantás vos!`;
+const findLyr=i=>{const s=songs[i];if(!s)return '';const a=norm(s.t);if(lyr[a])return lyr[a];const k=Object.keys(lyr).find(k=>a.length>2&&(' '+k+' ').includes(' '+a+' '));return k?lyr[k]:''};
+const parseLyr=txt=>{const out=[];let sync=false;
+ for(const raw of txt.split(/\r?\n/)){const tags=[...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];const text=raw.replace(/\[[^\]]*\]/g,'').trim();
+  if(tags.length){sync=true;tags.forEach(m=>out.push({t:+m[1]*60+ +m[2],x:text}))}else if(text&&!/^\[/.test(raw))out.push({t:null,x:text})}
+ if(sync)return{sync:true,L:out.filter(l=>l.t!==null&&l.x).sort((a,b)=>a.t-b.t)};
+ return{sync:false,L:out}};
+let ly=null;
+const lyShow=()=>{const L=ly.L,i=ly.i;$('lyrP').textContent=L[i-1]?.x||'';$('lyrC').textContent=i<0?'…':(L[i]?.x||'');$('lyrN').textContent=L[i+1]?.x||'';$('lyPlay').textContent=ly.paused?'Seguir':'Pausa'};
+const lyNow=()=>ly.spot?spNow():ly.st?ly.st.timePlayed:ly.snd?ly.snd.currentTime:ly.paused?ly.acc:ly.acc+(performance.now()-ly.t0)/1000;
+const lyTick=()=>{if(!ly)return;if(ly.sync){const t=lyNow();let i=-1;ly.L.forEach((l,j)=>{if(l.t<=t)i=j});if(i!==ly.i){ly.i=i;lyShow()}}ly.raf=requestAnimationFrame(lyTick)};
+let ST=null;
+const getST=()=>ST||(ST=import('https://cdn.jsdelivr.net/npm/soundtouchjs@0.1.30/dist/soundtouch.js'));
+const semi=n=>{if(!ly||!ly.st)return;ly.semi=Math.max(-4,Math.min(4,n));ly.st.pitchSemitones=ly.semi;
+ $('tVal').textContent=ly.semi?`Tono ${ly.semi>0?'+':''}${ly.semi}`:'Tono original'};
+$('tDown').onclick=()=>semi((ly?.semi||0)-1);$('tUp').onclick=()=>semi((ly?.semi||0)+1);
+const pitchPlay=async(f,me)=>{try{$('lyHint').textContent='Preparando la canción…';
+ const [{PitchShifter},buf]=await Promise.all([getST(),f.arrayBuffer()]);if(ly!==me)return;
+ const ctx=new (window.AudioContext||window.webkitAudioContext)();const ab=await ctx.decodeAudioData(buf);if(ly!==me){ctx.close();return}
+ me.ctx=ctx;me.st=new PitchShifter(ctx,ab,4096);me.st.pitchSemitones=0;me.semi=0;me.st.connect(ctx.destination);me.t0=performance.now();
+ $('tono').hidden=false;$('tVal').textContent='Tono original';$('lyHint').textContent=me.sync?'La letra sigue a la música. Cambiá el tono cuando quieras.':'Cambiá el tono cuando quieras.'}
+ catch(e){if(ly!==me)return;me.snd=new Audio(URL.createObjectURL(f));me.snd.play().catch(()=>{});$('lyHint').textContent='Suena sin cambio de tono en este navegador.'}};
+const spSing=async(i,me)=>{$('lyHint').textContent='Buscando la canción y la letra…';
+ try{const x=await spUri(i);if(!x)throw new Error('No encontré esta canción en Spotify.');
+  let lr=findLyr(i);
+  if(!lr){const s=songs[i];let j=null;
+   try{let r=await fetch('https://lrclib.net/api/get?'+new URLSearchParams({track_name:x.n,artist_name:x.ar.split(',')[0],duration:Math.round(x.d/1000)}));j=r.ok?await r.json():null;
+    if(!j||(!j.syncedLyrics&&!j.plainLyrics)){r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams({track_name:s.t,artist_name:s.a}));const a=r.ok?await r.json():[];j=a.find(z=>z.syncedLyrics)||a[0]||null}}catch(e){}
+   lr=j?.syncedLyrics||j?.plainLyrics||''}
+  if(ly!==me)return;
+  Object.assign(me,parseLyr(lr||'No encontré la letra de esta canción.\n¡A cantar de memoria!'));me.i=me.sync?-1:0;me.spot=true;
+  await spPlay(i,0);if(ly!==me)return;
+  $('lyHint').textContent=me.sync?'La letra sigue a la música.':'Pasá de línea con Siguiente o la flecha derecha.';lyShow()}
+ catch(e){if(ly===me)$('lyHint').textContent=e.message}};
+const sing=(i,txt)=>{stopSnd();const useSp=i>=0&&!audF(i)&&spOn();const p=parseLyr(useSp?'':(txt||findLyr(i)));
+ ly={...p,i:p.sync?-1:0,paused:false,acc:0,t0:performance.now(),snd:null,st:null,ctx:null,semi:0,raf:0};$('tono').hidden=true;
+ const f=i>=0?audF(i):null;
+ $('lyrT').textContent=i>=0?sLabel(songs[i]):'Ejemplo: Arroz con leche (canción tradicional)';
+ $('lyHint').textContent=p.sync?(ly.snd?'La letra sigue a la música.':'Letra sincronizada con un reloj: dale play a la música en tu parlante al mismo tiempo.'):'Pasá de línea con Siguiente o la flecha derecha.';
+ $('karOv').classList.remove('on');$('lyrOv').classList.add('on');lyShow();lyTick();$('lyNext').focus();if(f)pitchPlay(f,ly);else if(useSp)spSing(i,ly)};
+const lyStep=d=>{if(!ly)return;if(ly.sync){const L=ly.L,j=Math.max(0,Math.min(L.length-1,ly.i+d));const t=L[j].t;if(ly.spot)sp.pl.seek(Math.round(t*1000)).catch(()=>{});else if(ly.st)ly.st.percentagePlayed=t/ly.st.duration;else if(ly.snd)ly.snd.currentTime=t;else{ly.acc=t;ly.t0=performance.now()}}else{ly.i=Math.max(0,Math.min(ly.L.length-1,ly.i+d));lyShow()}};
+$('lyNext').onclick=()=>lyStep(1);$('lyBack').onclick=()=>lyStep(-1);
+$('lyPlay').onclick=()=>{if(!ly)return;ly.paused=!ly.paused;if(ly.spot){sp.pl.togglePlay().catch(()=>{})}else if(ly.st){ly.paused?ly.st.disconnect():ly.st.connect(ly.ctx.destination)}else if(ly.snd){ly.paused?ly.snd.pause():ly.snd.play().catch(()=>{})}else if(ly.paused){ly.acc+=(performance.now()-ly.t0)/1000}else{ly.t0=performance.now()}lyShow()};
+$('lyX').onclick=()=>{if(ly){cancelAnimationFrame(ly.raf);if(ly.spot)spPause();ly.snd?.pause();try{ly.st?.disconnect();ly.ctx?.close()}catch(e){}}ly=null;$('lyrOv').classList.remove('on')};
+addEventListener('keydown',e=>{if(!ly)return;if(e.key==='ArrowRight')lyStep(1);else if(e.key==='ArrowLeft')lyStep(-1);else if(e.key==='Escape')$('lyX').click()});
+$('bDemo').onclick=()=>sing(-1,DEMO);
+const lyCount=()=>{const n=Object.keys(lyr).length;$('lyMsg').textContent=n?`Tenés ${n} letras cargadas. Al pasar al karaoke aparece «Cantar con letra» en las canciones que la tengan.`:'Todavía no cargaste letras. Sin letra, la app te da el link a un video con letra en YouTube.'};
+$('lfiles').onchange=async e=>{for(const f of e.target.files){lyr[norm(f.name.replace(/\.[^.]+$/,''))]=await f.text()}
+ try{localStorage.setItem('cantabingo:v1:lyr',JSON.stringify(lyr))}catch(err){}lyCount()};
+
+/* spotify */
+const SPK='cantabingo:sp';
+const sp={cid:'',tok:null,dev:null,pl:null,pos:0,at:0,paused:true,uris:{}};
+try{const o=JSON.parse(localStorage.getItem(SPK)||'{}');sp.cid=o.cid||'';sp.tok=o.tok||null;sp.uris=o.uris||{}}catch(e){}
+const spSave=()=>{try{localStorage.setItem(SPK,JSON.stringify({cid:sp.cid,tok:sp.tok,uris:sp.uris}))}catch(e){}};
+const RED=location.origin+location.pathname;
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const spStatus=m=>{const e=$('spMsg');if(e)e.textContent=m};
+const spLogin=async()=>{sp.cid=$('spCid').value.trim();spSave();if(!sp.cid)return spStatus('Pegá primero el Client ID.');
+ try{const v=b64(crypto.getRandomValues(new Uint8Array(48)));sessionStorage.setItem('cb_v',v);
+  const ch=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:sp.cid,response_type:'code',redirect_uri:RED,code_challenge_method:'S256',code_challenge:ch,scope:'streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state'})}
+ catch(e){spStatus('Desde acá no se puede conectar. Abrí la página publicada en tu sitio.')}};
+const spTokenReq=async body=>{const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(body)});
+ const j=await r.json();if(!r.ok)throw new Error(j.error_description||j.error||'sin token');
+ sp.tok={a:j.access_token,r:j.refresh_token||sp.tok?.r,exp:Date.now()+(j.expires_in-60)*1000};spSave();return sp.tok.a};
+const spTok=async()=>{if(!sp.tok)return null;if(Date.now()<sp.tok.exp)return sp.tok.a;return spTokenReq({grant_type:'refresh_token',refresh_token:sp.tok.r,client_id:sp.cid})};
+const api=async(path,opt={})=>{const t=await spTok();const r=await fetch('https://api.spotify.com/v1'+path,{...opt,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
+ if(r.status===204||r.status===202)return null;const j=await r.json().catch(()=>null);if(!r.ok)throw new Error('Spotify: '+(j?.error?.message||r.status));return j};
+const spUri=async i=>{const s=songs[i],k=s.t+'|'+s.a;if(sp.uris[k])return sp.uris[k];
+ const find=async qq=>(await api('/search?'+new URLSearchParams({q:qq,type:'track',limit:'1'})))?.tracks?.items?.[0];
+ const t=(s.a&&await find(`track:${s.t} artist:${s.a.split(/ y | ft\.? /)[0]}`))||await find(s.t+' '+s.a);
+ if(!t)return null;sp.uris[k]={u:t.uri,d:t.duration_ms,n:t.name,ar:t.artists.map(a=>a.name).join(', ')};spSave();return sp.uris[k]};
+const spOn=()=>!!(sp.pl&&sp.dev);
+const spPlay=async(i,fromMs)=>{const x=await spUri(i);if(!x)throw new Error('No encontré esta canción en Spotify.');
+ const pos=fromMs??Math.max(0,Math.min(45000,x.d-st.clip*1000-3000));
+ await api('/me/player/play?device_id='+sp.dev,{method:'PUT',body:JSON.stringify({uris:[x.u],position_ms:pos})});return x};
+const spPause=()=>{if(spOn())sp.pl.pause().catch(()=>{})};
+const spNow=()=>(sp.pos+(sp.paused?0:performance.now()-sp.at))/1000;
+const spRender=()=>{if(!$('spBox'))return;$('spCid').value=sp.cid;$('spConn').hidden=!!sp.tok;$('spOut').hidden=!sp.tok;
+ if(spOn())spStatus('Spotify conectado: las canciones suenan solas desde esta página.');else if(!sp.tok)spStatus('Sin conectar.');renderHost()};
+const spInit=async()=>{const qs=new URLSearchParams(location.search);
+ if(qs.get('code')){try{await spTokenReq({grant_type:'authorization_code',code:qs.get('code'),redirect_uri:RED,client_id:sp.cid,code_verifier:sessionStorage.getItem('cb_v')||''});location.hash='base'}catch(e){spStatus('No se pudo conectar: '+e.message)}history.replaceState(null,'',RED+location.hash)}
+ else if(qs.get('error')){spStatus('Spotify no dio permiso.');history.replaceState(null,'',RED+location.hash)}
+ spRender();if(!sp.tok)return;
+ spStatus('Conectando el reproductor…');
+ window.onSpotifyWebPlaybackSDKReady=()=>{const pl=new Spotify.Player({name:APP,getOAuthToken:cb=>spTok().then(cb).catch(()=>spStatus('Se venció la conexión: tocá Desconectar y volvé a conectar.')),volume:0.9});
+  pl.addListener('ready',({device_id})=>{sp.dev=device_id;sp.pl=pl;spRender()});
+  pl.addListener('not_ready',()=>{sp.dev=null;spStatus('El reproductor se desconectó.');renderHost()});
+  pl.addListener('player_state_changed',x=>{if(!x)return;sp.pos=x.position;sp.at=performance.now();sp.paused=x.paused});
+  ['initialization_error','authentication_error','account_error','playback_error'].forEach(ev=>pl.addListener(ev,({message})=>spStatus(ev==='account_error'?'Hace falta Spotify Premium.':ev==='initialization_error'?'Este navegador no puede reproducir Spotify. Probá con Chrome en la compu.':'Spotify: '+message)));
+  pl.connect()};
+ const sc=document.createElement('script');sc.src='https://sdk.scdn.co/spotify-player.js';sc.onerror=()=>spStatus('No se pudo cargar el reproductor de Spotify. Abrí la página publicada en tu sitio.');document.head.append(sc)};
+if($('spBox')){$('spConn').onclick=spLogin;$('spOut').onclick=()=>{sp.tok=null;spSave();sp.pl?.disconnect();sp.pl=null;sp.dev=null;spRender()}}
+
+/* vistas */
+const VIEWS=['partida','anfitrion','cartones','jugar','base'];
+const route=()=>{let v=location.hash.slice(1);if(!VIEWS.includes(v))v=st.game?'anfitrion':'partida';
+ VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v))};
+const renderAll=()=>{renderHost();$('cFrom').value=st.cFrom;$('cN').value=st.cN;renderCards();$('pCode').value=st.pc;$('pNum').value=st.pk;renderMine();renderBase();lyCount()};
+const start=d=>{try{Object.assign(st,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
+ if(d&&d.plan)Object.assign(st,d);
+ if(st.game){const g=st.game.own?st.game:dec(st.game.code);if(g){st.game=g;songs=songsOf(g);H=keyOf(songs)}else st.game=null}
+ if(st.drawn.some(i=>i>=songs.length))st.drawn=[];
+ const p=st.plan;$('fS').checked=st.sorp;$('fP').value=p.P;$('fD').value=p.D;$('fC').value=p.C;$('fK').value=p.K;
+ $('fCats').innerHTML=CATS.map(([c,name],i)=>`<label class="chip"><input type="checkbox" ${p.cats&(1<<i)?'checked':''}> ${esc(name)} <span>${BASE.filter(s=>s.c===c).length}</span></label>`).join('');
+ $('list').value=st.own;
+ renderAll();route()};
+$('bPlan').onclick=plan;
+addEventListener('hashchange',route);
+window.claude?.hot?.snapshot?.(()=>st);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+if($('spBox'))spInit();
+}
+</script>
+</body>
+</html>
