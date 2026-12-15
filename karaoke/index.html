@@ -79,6 +79,7 @@ details h4{margin:0 0 4px;font-size:18px}
 .fth figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fth figcaption button{min-height:32px;padding:2px 10px;font-size:13px;background:var(--bg)}
 .fth figcaption button[aria-pressed=true]{background:var(--pink);color:#fff}
+#vozBtn[aria-pressed=true]{background:var(--pink);color:#fff}
 .fpl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px;align-items:center;margin-top:8px;font-size:15px}
 @media(max-width:560px){.fpl{grid-template-columns:minmax(0,1fr)}}
 code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhere;font-size:14px}
@@ -138,6 +139,7 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
     <div><button class="sm" id="oMin" aria-label="Atrasar la letra">−</button><output id="oVal">Letra a tiempo</output><button class="sm" id="oPlus" aria-label="Adelantar la letra">+</button></div>
     <div id="lBox" hidden><button class="sm" id="lPrev">◀ Línea</button><button class="sm" id="lNext">Línea ▶</button></div>
     <div><button class="sm" id="fMin" aria-label="Letra más chica">A−</button><output id="fVal">Letra 100%</output><button class="sm" id="fPlus" aria-label="Letra más grande">A+</button></div>
+    <div><button class="sm" id="vozBtn" aria-pressed="true">Voces: sí</button></div>
     <div><label for="vol">Volumen</label><input type="range" id="vol" min="0" max="100" value="85"></div>
    </div>
    <p class="note" id="offTip" hidden>¿La letra va corrida en esta canción? Corregila para siempre con «Letra» en Ya cantaron.</p>
@@ -191,7 +193,7 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
    </section>
    <section>
     <h4>Voz de la presentadora</h4>
-    <label style="display:flex;gap:10px;align-items:center;margin-top:6px"><input type="checkbox" id="vozOn" style="width:22px;height:22px"> Aplausos y «Let the music play!» al arrancar, «Shantay, you stay!» y aplausos al terminar</label>
+    <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» de arriba las apagás y quedan solo los aplausos.</p>
     <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
     <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button></div>
    </section>
@@ -457,10 +459,12 @@ const fClean=async id=>{if(!id.startsWith('u:')||FS.groups.some(g=>g.items.inclu
 fRender();$('cfg').addEventListener('toggle',()=>{if($('cfg').open)fRender()});
 
 /* ---------- voz de la presentadora ---------- */
-const VOZ={a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
+const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
 if(!S.vozFin)S.vozFin='rupaul';$('vozFin').value=S.vozFin;$('vozFin').onchange=e=>{S.vozFin=e.target.value;save()};
-if(S.voz===undefined)S.voz=true;$('vozOn').checked=S.voz;$('vozOn').onchange=e=>{S.voz=e.target.checked;save()};
-const voz=(k,force)=>{if(!S.voz&&!force)return;const a=VOZ[k==='f'?S.vozFin:k];try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
+if(S.voz===undefined)S.voz=true;
+const vozShow=()=>{$('vozBtn').textContent='Voces: '+(S.voz?'sí':'no');$('vozBtn').setAttribute('aria-pressed',S.voz)};vozShow();
+$('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
+const voz=(k,force)=>{const a=(S.voz||force)?VOZ[k==='f'?S.vozFin:k]:VOZ.ap;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
 $('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);
 
 /* ---------- fila ---------- */
