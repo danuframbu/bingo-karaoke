@@ -445,7 +445,7 @@ const doFind=async()=>{const q=$('find').value.trim();const my=++fT;
   found=tracks.filter(x=>{const h=' '+norm(x.title+' '+x.artist)+' ';return nq.every(w=>h.includes(w))});
   pick=found.includes(pick)?pick:null;renderRes();$('findMsg').textContent=`${found.length} de ${tracks.length} canciones de la fiesta.`;return}
  if(q.length<2){found=[];pick=null;renderRes();findHint();return}
- if(!sp.tok)return findHint();
+ if(!sp.tok){$('findMsg').textContent='Para buscar en todo Spotify, primero conectá Spotify en este aparato (Configuración › Conectar Spotify).';return}
  $('findMsg').textContent='Buscando…';
  try{const j=await api('/search?'+new URLSearchParams({q,type:'track',limit:'10'}));if(my!==fT)return;
   found=(j?.tracks?.items||[]).map(trackOf).filter(Boolean);pick=null;renderRes();
