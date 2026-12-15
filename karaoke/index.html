@@ -129,6 +129,8 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
    <input type="text" id="who" placeholder="Nombre o apodo" autocomplete="off">
    <label class="lbl" for="pl">Fiesta</label>
    <select id="pl"><option value="">Buscar en todo Spotify</option></select>
+   <p class="note" id="plMsg"></p>
+   <label class="note" id="plAllBox" hidden style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="plAll"> Mostrar todas mis listas</label>
    <label class="lbl" for="find" id="findL">¿Qué canción?</label>
    <input type="search" id="find" placeholder="Título o artista" autocomplete="off">
    <p class="note" id="findMsg"></p>
@@ -313,9 +315,14 @@ const trackOf=t=>t&&t.uri&&t.type!=='episode'?{src:'sp',uri:t.uri,title:t.name,a
 let PL=[],tracks=[],pick=null,found=[],fT=0;
 const loadPlaylists=async()=>{try{const out=[];let url='/me/playlists?limit=50';
   while(url&&out.length<200){const j=await api(url);out.push(...(j?.items||[]).filter(Boolean));url=j?.next||''}
-  PL=out;$('pl').innerHTML='<option value="">Buscar en todo Spotify</option>'+PL.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
-  if(PL.some(p=>p.id===S.pl)){$('pl').value=S.pl;loadTracks()}}
+  const me=(await api('/me').catch(()=>null))?.id;PL=out.filter(p=>!me||p.owner?.id===me);plRender()}
  catch(e){$('findMsg').textContent=/scope|permission|403|401/i.test(e.message)?'Para ver tus listas, tocá Desconectar y volvé a conectar Spotify en Configuración.':e.message}};
+const isFiesta=p=>/frambu\W{0,2}s?\s*karaoke\s+fiesta/i.test(p.name||'');
+const plRender=()=>{const f=PL.filter(isFiesta);const all=S.allPl||!f.length;const L=all?PL:f;
+ $('pl').innerHTML='<option value="">Buscar en todo Spotify</option>'+L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+ $('plAll').checked=all;$('plAllBox').hidden=!f.length;
+ $('plMsg').textContent=f.length?(all?`Mostrando tus ${PL.length} listas.`:`Mostrando solo tus fiestas: las listas que empiezan con «Frambu's Karaoke Fiesta».`):'Para que aparezcan solo tus fiestas, poné «Frambu\'s Karaoke Fiesta» al principio del nombre de esas listas.';
+ if(L.some(p=>p.id===S.pl)){$('pl').value=S.pl;loadTracks()}else if($('pl').value!==S.pl){S.pl='';save()}};
 const loadTracks=async()=>{const id=$('pl').value;S.pl=id;save();tracks=[];pick=null;
  $('findL').textContent=id?'Elegí la canción (o filtrá)':'¿Qué canción?';$('find').placeholder=id?'Filtrar por título o artista':'Título o artista';
  if(!id){found=[];renderRes();findHint();return}
@@ -324,6 +331,7 @@ const loadTracks=async()=>{const id=$('pl').value;S.pl=id;save();tracks=[];pick=
  catch(e){$('findMsg').textContent=e.message;return}
  if($('pl').value!==id)return;doFind()};
 $('pl').onchange=loadTracks;
+$('plAll').onchange=e=>{S.allPl=e.target.checked;save();plRender()};
 const findHint=()=>{if(!$('find').value.trim()&&!$('pl').value)$('findMsg').textContent=sp.tok?'Elegí una fiesta o escribí el título o el artista.':'Conectá Spotify en Configuración para elegir canciones.'};
 const doFind=async()=>{const q=$('find').value.trim();const my=++fT;
  if($('pl').value){const nq=norm(q).split(' ').filter(Boolean);
