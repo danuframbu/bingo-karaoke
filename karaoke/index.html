@@ -214,7 +214,7 @@ body:not(.bingo) .b-only{display:none!important}
    <p class="note" id="plMsg"></p>
    <label class="note" id="plAllBox" hidden style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="plAll"> Mostrar todas mis listas</label>
    <label class="lbl" for="find" id="findL">¿Qué canción?</label>
-   <input type="search" id="find" placeholder="Título o artista" autocomplete="off">
+   <input type="search" id="find" placeholder="Título, artista o link de Spotify" autocomplete="off">
    <p class="note" id="findMsg"></p>
    <ul class="res" id="res"></ul>
    <div class="row"><button class="hot" id="bAdd" disabled>Anotar en la fila</button><button id="bEdPick" disabled>Ver o corregir la letra</button></div>
@@ -441,6 +441,7 @@ $('pl').onchange=loadTracks;
 $('plAll').onchange=e=>{S.allPl=e.target.checked;save();plRender()};
 const findHint=()=>{if(!$('find').value.trim()&&!$('pl').value)$('findMsg').textContent=sp.tok?'Elegí una fiesta o escribí el título o el artista.':'Conectá Spotify en Configuración para elegir canciones.'};
 const doFind=async()=>{const q=$('find').value.trim();const my=++fT;
+ const lk=q.match(/track[\/:]([A-Za-z0-9]{22})/);if(lk)return linkFind(lk[1],my);
  if($('pl').value){const nq=norm(q).split(' ').filter(Boolean);
   found=tracks.filter(x=>{const h=' '+norm(x.title+' '+x.artist)+' ';return nq.every(w=>h.includes(w))});
   pick=found.includes(pick)?pick:null;renderRes();$('findMsg').textContent=`${found.length} de ${tracks.length} canciones de la fiesta.`;return}
@@ -450,8 +451,15 @@ const doFind=async()=>{const q=$('find').value.trim();const my=++fT;
  try{const j=await api('/search?'+new URLSearchParams({q,type:'track',limit:'10'}));if(my!==fT)return;
   found=(j?.tracks?.items||[]).map(trackOf).filter(Boolean);pick=null;renderRes();
   $('findMsg').textContent=found.length?'Tocá la canción que va a cantar.':'No encontré nada con eso.'}
- catch(e){if(my===fT)$('findMsg').textContent=e.message}};
-const renderRes=()=>{$('res').innerHTML=found.map((x,i)=>`<li><button data-i="${i}" class="${pick===x?'on':''}" aria-pressed="${pick===x}">${x.img?`<img src="${esc(x.img)}" alt="">`:'<span class="ic" aria-hidden="true">♪</span>'}<span>${esc(x.title)}<em>${esc(x.artist)} · ${mmss(x.dur)}${OWN[x.uri]?' · letra corregida ✓':''}</em></span></button></li>`).join('');
+ catch(e){if(my===fT)$('findMsg').textContent=/403/.test(e.message)?'Spotify no deja buscar desde la app ahora. Pegá acá el link del tema: en Spotify tocá ⋯ › Compartir › Copiar link.':e.message}};
+// Link de un tema de Spotify pegado en el buscador (sirve aunque Spotify bloquee la búsqueda)
+const linkFind=async(id,my)=>{$('findMsg').textContent='Buscando el tema del link…';let t=null;
+ if(sp.tok)try{t=trackOf(await api('/tracks/'+id))}catch(e){}
+ if(!t)try{const r=await fetch('https://open.spotify.com/oembed?url='+encodeURIComponent('https://open.spotify.com/track/'+id));const j=r.ok?await r.json():null;
+  if(j?.title)t={src:'sp',uri:'spotify:track:'+id,title:j.title,artist:'',dur:0,img:j.thumbnail_url||''}}catch(e){}
+ if(!t)t={src:'sp',uri:'spotify:track:'+id,title:'Tema de Spotify',artist:'',dur:0,img:''};
+ if(my!==fT)return;found=[t];pick=t;renderRes();$('findMsg').textContent='Listo, es este. Poné quién canta y agregalo.'};
+const renderRes=()=>{$('res').innerHTML=found.map((x,i)=>`<li><button data-i="${i}" class="${pick===x?'on':''}" aria-pressed="${pick===x}">${x.img?`<img src="${esc(x.img)}" alt="">`:'<span class="ic" aria-hidden="true">♪</span>'}<span>${esc(x.title)}<em>${[x.artist,x.dur?mmss(x.dur):''].filter(Boolean).map(esc).join(' · ')}${OWN[x.uri]?' · letra corregida ✓':''}</em></span></button></li>`).join('');
  $('bAdd').disabled=$('bEdPick').disabled=!pick};
 $('find').oninput=()=>{clearTimeout(doFind.t);doFind.t=setTimeout(doFind,$('pl').value?50:350)};
 $('res').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick=found[+b.dataset.i];renderRes();(!$('who').value.trim()?$('who'):$('bAdd')).focus()};
@@ -632,7 +640,7 @@ let polling=false;
 const follow=async()=>{if(polling||!sp.tok||ed||cur?.mode==='count'||isRemote())return;polling=true;
  try{const j=await api('/me/player/currently-playing');const t0=performance.now();const tr=trackOf(j?.item);
   if(!tr||!j)return;
-  if(cur&&cur.it.uri===tr.uri){if(cur.eng?.kind==='follow'){fol.pos=j.progress_ms;fol.at=t0;fol.playing=j.is_playing;cur.userPaused=!j.is_playing;renderNow()}return}
+  if(cur&&cur.it.uri===tr.uri){if(!cur.it.artist&&tr.artist){Object.assign(cur.it,{title:tr.title,artist:tr.artist,dur:tr.dur,img:tr.img});save();renderNow();pub()}if(cur.eng?.kind==='follow'){fol.pos=j.progress_ms;fol.at=t0;fol.playing=j.is_playing;cur.userPaused=!j.is_playing;renderNow()}return}
   if(!j.is_playing)return;
   if(cur&&cur.eng?.kind==='sp'&&!cur.started)return;// lo estamos arrancando nosotros
   fol.pos=j.progress_ms;fol.at=t0;fol.playing=true;
