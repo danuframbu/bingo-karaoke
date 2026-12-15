@@ -5,7 +5,7 @@
 
 La pantalla del anfitrión se conecta con Spotify Premium (Web Playback SDK, login PKCE sin servidor) y trae letras sincronizadas desde LRCLIB.
 
-## Karaoke (aparte del bingo)
+## Frambu's Karaoke (aparte del bingo)
 
 - `karaoke/`: pantalla de la anfitriona (fila de cantantes, tus listas de Spotify como "fiestas", controles y editor de letras).
 - `karaoke/pantalla.html`: pantalla para la tele; se abre desde el botón «Abrir pantalla de la tele».

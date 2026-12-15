@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Karaoke · anfitriona</title>
+<title>Frambu's Karaoke · anfitriona</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -93,7 +93,7 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
 </head>
 <body>
 <header>
- <h1>Kara<span>oke</span></h1>
+ <h1>Frambu's <span>Karaoke</span></h1>
  <div class="row" style="margin:0">
   <span class="note" id="scrMsg" style="margin:0">Pantalla de la tele cerrada</span>
   <button class="go" id="bScreen">Abrir pantalla de la tele</button>
@@ -207,7 +207,7 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
 
 <script>
 {
-const APP='Karaoke';
+const APP="Frambu's Karaoke";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9ñ]+/g,' ').trim();
