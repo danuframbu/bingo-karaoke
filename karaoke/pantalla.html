@@ -26,9 +26,9 @@ h1,h2{font-family:Poppins,sans-serif;font-weight:800;margin:0;line-height:1.05;l
 .v{position:fixed;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4vh 5vw;text-shadow:0 3px 24px rgba(0,0,0,.85)}
 .v.on{display:flex}
 #brand{position:fixed;z-index:3;left:3.4vw;top:4vh;font:800 clamp(18px,2.3vw,34px)/1 Poppins,sans-serif;letter-spacing:-.02em;text-shadow:0 2px 14px rgba(0,0,0,.7)}
-#brand small{display:block;font-weight:600;font-size:.32em;letter-spacing:.6em;color:var(--pink);margin-top:.5em}
+#brand small{display:block;font-weight:600;font-size:.3em;letter-spacing:.32em;color:var(--pink);margin-top:.5em}
 .logo{font:800 clamp(64px,11vw,170px)/.95 Poppins,sans-serif;letter-spacing:-.03em}
-.logo span{display:block;font-weight:600;font-size:.2em;letter-spacing:.7em;color:var(--pink);margin-top:.6em;padding-left:.7em}
+.logo span{display:block;font-weight:600;font-size:.155em;letter-spacing:.38em;color:var(--pink);margin-top:.7em;padding-left:.38em;white-space:nowrap}
 .sub{font-size:clamp(20px,2.4vw,38px);color:var(--mute);margin-top:3vh;font-weight:500}
 .next{margin-top:4vh;display:grid;gap:1vh;font-size:clamp(20px,2.2vw,34px);font-weight:500}
 .next b{color:var(--lem);font-weight:700}
@@ -56,14 +56,38 @@ h1,h2{font-family:Poppins,sans-serif;font-weight:800;margin:0;line-height:1.05;l
 #sBar i{display:block;height:100%;width:0;background:var(--lem);box-shadow:0 0 10px var(--lem)}
 .plain .lc{background:none;color:var(--lem)}
 #eWho{font-size:clamp(50px,9vw,140px);color:#fff}
+/* deco: bola disco que se balancea, haz de luz y brillos */
+#deco{position:fixed;inset:0;z-index:2;pointer-events:none;transition:opacity 1s}
+body.sing #deco{opacity:0}
+#ball{position:absolute;left:50%;top:-9vh;width:24vh;margin-left:-12vh;transform-origin:50% 0;animation:sway 7s ease-in-out infinite alternate}
+#ball>img{width:100%;display:block;filter:drop-shadow(0 0 4vh rgba(255,60,160,.45))}
+#haz{position:absolute;left:50%;top:11vh;width:96vh;margin-left:-48vh;mix-blend-mode:screen;transform-origin:50% 0;animation:sway 7s ease-in-out infinite alternate,beam 3.5s ease-in-out infinite alternate;opacity:.5}
+@keyframes sway{from{transform:rotate(-3.5deg)}to{transform:rotate(3.5deg)}}
+@keyframes beam{from{opacity:.28}to{opacity:.62}}
+.tw{position:absolute;width:var(--w,24%);transform:translate(-50%,-50%) scale(0);animation:tw 2.8s ease-in-out infinite;animation-delay:var(--d,0s);mix-blend-mode:screen}
+@keyframes tw{0%,62%,100%{transform:translate(-50%,-50%) scale(0) rotate(0)}76%{transform:translate(-50%,-50%) scale(1) rotate(25deg)}88%{transform:translate(-50%,-50%) scale(.35) rotate(40deg)}}
+.logo{position:relative}
+.logo .tw{--w:.9em}
+#brand .tw{--w:1.4em}
+.v#idle,.v#count,.v#end{padding-top:24vh}
+@media(prefers-reduced-motion:reduce){#ball,#haz,.tw{animation:none}.tw{display:none}}
 #hint{position:fixed;z-index:3;bottom:12px;right:16px;font-size:14px;color:var(--mute);opacity:.6}
 #paused{position:fixed;z-index:3;top:40%;left:0;right:0;text-align:center;font:800 clamp(40px,6vw,90px) Poppins,sans-serif;color:var(--lem);display:none;text-shadow:0 0 30px #000}
 </style>
 </head>
 <body>
 <div id="bg"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div></div><div id="shade"></div>
-<div id="brand">Frambu's<small>KARAOKE</small></div>
-<div class="v on" id="idle"><div class="logo">Frambu's<span>KARAOKE</span></div><div class="sub">¡Anotate para cantar!</div><div class="next" id="iNext"></div></div>
+<div id="deco" aria-hidden="true">
+ <img id="haz" src="deco/haz.webp" alt="">
+ <div id="ball"><img src="deco/bola.webp" alt="">
+  <img class="tw" src="deco/brillo-chico.webp" alt="" style="left:30%;top:52%;--d:0s">
+  <img class="tw" src="deco/brillo-chico.webp" alt="" style="left:68%;top:44%;--d:.9s;--w:30%">
+  <img class="tw" src="deco/brillo-chico.webp" alt="" style="left:50%;top:78%;--d:1.7s;--w:18%">
+  <img class="tw" src="deco/brillo-chico.webp" alt="" style="left:80%;top:66%;--d:2.3s;--w:20%">
+ </div>
+</div>
+<div id="brand">Frambu's<small>THE KARABINGO DISCO BALL</small><img class="tw" src="deco/brillo.webp" alt="" style="left:96%;top:12%;--d:1.2s;animation-duration:4.5s"></div>
+<div class="v on" id="idle"><div class="logo">Frambu's<span>THE KARABINGO DISCO BALL</span><img class="tw" src="deco/brillo.webp" alt="" aria-hidden="true" style="left:97%;top:14%;--d:.4s;animation-duration:3.6s"><img class="tw" src="deco/brillo-chico.webp" alt="" aria-hidden="true" style="left:3%;top:78%;--d:2s;--w:.45em;animation-duration:4.2s"></div><div class="sub">¡Anotate para cantar!</div><div class="next" id="iNext"></div></div>
 <div class="v" id="count"><div class="small">Ahora canta</div><h1 id="cWho"></h1><div id="cSong"></div><div id="cNum"></div></div>
 <div class="v" id="s">
  <div id="sTop"><div id="sWho"></div><div class="r" id="sNext"></div></div>
@@ -97,7 +121,7 @@ const setBg=async b=>{const k=b?b.id+'|'+(b.mag?1:0):'';if(k===bgKey)return;bgKe
   const m=document.createElement(kind==='video'?'video':'img');m.src=src;if(kind==='video'){m.muted=true;m.loop=true;m.playsInline=true;m.autoplay=true;m.play?.().catch(()=>{})}
   el.appendChild(m);await new Promise(r=>{if(kind==='video'){m.onloadeddata=r}else{m.onload=r}m.onerror=r;setTimeout(r,2500)});if(bgKey!==k)return}
  el.classList.add('on');$(bgOn).classList.remove('on');const old=$(bgOn);setTimeout(()=>{if(!old.classList.contains('on'))old.innerHTML=''},1800);bgOn=nx};
-const show=()=>{document.documentElement.style.setProperty('--fs',(st.size||100)/100);setBg(st.bg||null);$('brand').hidden=st.mode==='idle';
+const show=()=>{document.documentElement.style.setProperty('--fs',(st.size||100)/100);setBg(st.bg||null);$('brand').hidden=st.mode==='idle';document.body.classList.toggle('sing',st.mode==='sing');
  ['idle','count','s','end'].forEach(v=>$(v).classList.toggle('on',v===(st.mode==='sing'?'s':st.mode)));
  if(st.mode!=='sing')$('paused').style.display='none';
  if(st.mode==='idle')$('iNext').innerHTML=nextList(st.next||[],'Sigue');
