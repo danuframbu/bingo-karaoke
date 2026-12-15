@@ -256,10 +256,12 @@ const parseLyr=txt=>{const out=[];let sync=false;
 const toLrc=L=>L.map(l=>`[${fmtT(l.t)}]${l.x}`).join('\n');
 const LYC={};// base pública, en memoria por uri
 const baseLyr=async(it,force)=>{if(it.lrc)return it.lrc;if(!force&&LYC[it.uri]!==undefined)return LYC[it.uri];
- let j=null;const art=(it.artist||'').split(',')[0].trim();const tt=it.title.replace(/\s+-\s+.*$/,'').replace(/\s*\((feat|ft|with|remaster|live|en vivo)[^)]*\)/ig,'').trim();
+ let j=null;const art=(it.artist||'').split(',')[0].trim();const tt=it.title.replace(/\s+-\s+.*$/,'').replace(/\s*[\(\[][^)\]]*[\)\]]/g,'').trim();
+ const pickBest=a=>{const near=a.filter(z=>!it.dur||Math.abs((z.duration||0)-it.dur)<8);return near.find(z=>z.syncedLyrics)||a.find(z=>z.syncedLyrics)||a.find(z=>z.plainLyrics)||null};
+ const srch=async p=>{const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams(p));return r.ok?await r.json():[]};
  try{if(it.dur){const r=await fetch('https://lrclib.net/api/get?'+new URLSearchParams({track_name:it.title,artist_name:art,duration:Math.round(it.dur)}));j=r.ok?await r.json():null}
-  if(!j||!(j.syncedLyrics||j.plainLyrics)){const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams({track_name:tt,artist_name:art}));const a=r.ok?await r.json():[];
-   const near=a.filter(z=>!it.dur||Math.abs((z.duration||0)-it.dur)<8);j=near.find(z=>z.syncedLyrics)||a.find(z=>z.syncedLyrics)||a.find(z=>z.plainLyrics)||null}}
+  if(!j||!j.syncedLyrics){const b=pickBest(await srch({track_name:tt,artist_name:art}));if(b&&(b.syncedLyrics||!j))j=b}
+  if(!j||!j.syncedLyrics){const b=pickBest(await srch({q:tt+' '+art.split(' ')[0]}));if(b&&(b.syncedLyrics||!j))j=b}}
  catch(e){return ''}
  return LYC[it.uri]=j?.syncedLyrics||j?.plainLyrics||''};
 const getLyr=async it=>OWN[it.uri]?.lrc||baseLyr(it);
