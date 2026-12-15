@@ -84,7 +84,7 @@ body.sing #deco{opacity:0}
  </div>
 </div>
 <div id="brand">Frambu's<small>THE KARABINGO DISCO BALL</small><img class="tw" src="deco/brillo.webp" alt="" style="left:96%;top:12%;--d:1.2s;animation-duration:4.5s"></div>
-<div class="v on" id="idle"><div class="logo">Frambu's<span>THE KARABINGO DISCO BALL</span><img class="tw" src="deco/brillo.webp" alt="" aria-hidden="true" style="left:97%;top:14%;--d:.4s;animation-duration:3.6s"><img class="tw" src="deco/brillo-chico.webp" alt="" aria-hidden="true" style="left:3%;top:78%;--d:2s;--w:.45em;animation-duration:4.2s"></div><div class="sub">¡Anotate para cantar!</div><div class="next" id="iNext"></div></div>
+<div class="v on" id="idle"><div class="logo">Frambu's<span>THE KARABINGO DISCO BALL</span><img class="tw" src="deco/brillo.webp" alt="" aria-hidden="true" style="left:97%;top:14%;--d:.4s;animation-duration:3.6s"><img class="tw" src="deco/brillo-chico.webp" alt="" aria-hidden="true" style="left:3%;top:78%;--d:2s;--w:.45em;animation-duration:4.2s"></div><div class="sub" id="iSub">¡Anotate para cantar!</div><div class="next" id="iNext"></div></div>
 <div class="v" id="count"><div class="small">Ahora canta</div><h1 id="cWho"></h1><div id="cSong"></div><div id="cNum"></div></div>
 <div class="v" id="s">
  <div id="sTop"><div id="sWho"></div><div class="r" id="sNext"></div></div>
@@ -121,10 +121,11 @@ const setBg=async b=>{const k=b?b.id+'|'+(b.mag?1:0):'';if(k===bgKey)return;bgKe
 const show=()=>{document.documentElement.style.setProperty('--fs',(st.size||100)/100);setBg(st.bg||null);$('brand').hidden=st.mode==='idle';document.body.classList.toggle('sing',st.mode==='sing');
  ['idle','count','s','end'].forEach(v=>$(v).classList.toggle('on',v===(st.mode==='sing'?'s':st.mode)));
  if(st.mode!=='sing')$('paused').style.display='none';
- if(st.mode==='idle')$('iNext').innerHTML=nextList(st.next||[],'Sigue');
+ if(st.mode==='idle'){$('iSub').textContent=st.bingo?(st.over?'¡Terminó el bingo!':'Bingo musical · ¡Preparen sus cartones!'):'¡Anotate para cantar!';$('iNext').innerHTML=st.bingo?'':nextList(st.next||[],'Sigue')}
  if(st.mode==='count'){$('cWho').textContent=st.who||st.title;$('cSong').textContent=st.who?`${st.title} · ${st.artist}`:st.artist}
  if(st.mode==='sing'){$('sWho').innerHTML=st.who?`Canta <b>${esc(st.who)}</b> · ${esc(st.title)}`:`<b>${esc(st.title)}</b> · ${esc(st.artist)}`;
-  $('sNext').innerHTML=st.next?.length?`Sigue: <b>${esc(st.next[0])}</b>`:'';$('s').classList.toggle('plain',!st.sync);lastKey=''}
+  if(st.bingo)$('sWho').innerHTML=st.title?`<b>${esc(st.title)}</b> · ${esc(st.artist)}`:`Tema <b>${st.n||''}</b> · ¿La tenés en tu cartón?`;
+  $('sNext').innerHTML=!st.bingo&&st.next?.length?`Sigue: <b>${esc(st.next[0])}</b>`:'';$('s').classList.toggle('plain',!st.sync);lastKey=''}
  if(st.mode==='end'){$('eWho').textContent=(st.who||'todos')+'!';$('eNext').innerHTML=st.next?.length?`Sigue <b style="color:var(--lem)">${esc(st.next[0])}</b>`:''}};
 const now=()=>tm.pos+(tm.paused?0:(Date.now()-tm.at)/1000);
 let lastKey='';

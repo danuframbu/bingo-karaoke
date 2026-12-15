@@ -137,12 +137,19 @@ input[type=text],input[type=search],select,textarea{background:rgba(255,255,255,
 input[type=range],input[type=checkbox],input[type=radio],progress{accent-color:var(--pink)}
 input[type=file]{color:var(--mute);font-size:14px}
 input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px solid var(--line);background:var(--pan2);color:var(--ink);border-radius:999px;padding:8px 16px;margin-right:10px;cursor:pointer}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:rgba(10,0,5,.5);gap:2px}
+.seg button{border:0!important;min-height:38px;padding:6px 18px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--pink);color:#fff}
+body.bingo .k-only{display:none!important}
+body:not(.bingo) .b-only{display:none!important}
+.hidden-t{letter-spacing:.2em;color:var(--mute)}
 </style>
 </head>
 <body>
 <header>
  <h1><img src="deco/bola.webp" alt="" class="hball">Frambu's<small>THE KARABINGO DISCO BALL</small></h1>
  <div class="row" style="margin:0">
+  <div class="seg" role="group" aria-label="Modo"><button id="mK" aria-pressed="true">Karaoke</button><button id="mB" aria-pressed="false">Bingo</button></div>
   <span class="note st ok" id="roomTag" style="margin:0" hidden></span>
   <span class="note" id="scrMsg" style="margin:0">Pantalla de la tele cerrada</span>
   <button id="bCel">Usar el celu</button>
@@ -163,18 +170,31 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px s
     <button id="bPause" disabled>Pausa</button>
     <button id="bRestart" disabled>Desde el principio</button>
     <button id="bStop" disabled>Terminar</button>
+    <button class="hot b-only" id="bRev" disabled>Mostrar el tema</button>
    </div>
    <div class="ctl">
     <div><button class="sm" id="oMin" aria-label="Atrasar la letra">−</button><output id="oVal">Letra a tiempo</output><button class="sm" id="oPlus" aria-label="Adelantar la letra">+</button></div>
     <div id="lBox" hidden><button class="sm" id="lPrev">◀ Línea</button><button class="sm" id="lNext">Línea ▶</button></div>
     <div><button class="sm" id="fMin" aria-label="Letra más chica">A−</button><output id="fVal">Letra 100%</output><button class="sm" id="fPlus" aria-label="Letra más grande">A+</button></div>
-    <div><button class="sm" id="vozBtn" aria-pressed="true">Voces: sí</button></div>
+    <div class="k-only"><button class="sm" id="vozBtn" aria-pressed="true">Voces: sí</button></div>
     <div><label for="vol">Volumen</label><input type="range" id="vol" min="0" max="100" value="85"></div>
    </div>
    <p class="note" id="offTip" hidden>¿La letra va corrida en esta canción? Corregila para siempre con «Letra» en Ya cantaron.</p>
   </section>
 
-  <section class="box">
+  <section class="box b-only" id="bingoBox">
+   <h3>Bingo musical</h3>
+   <p class="note" style="margin-top:0">Los temas de la fiesta pasan mezclados y solos. En la tele no aparecen nombres y el título queda oculto hasta que toques «Mostrar el tema». La letra se ve igual, para acompañar.</p>
+   <label class="lbl" for="bgPl">Fiesta</label>
+   <select id="bgPl"></select>
+   <label class="lbl" for="bgDur">Cuánto suena cada tema</label>
+   <select id="bgDur"><option value="20">20 segundos</option><option value="30">30 segundos</option><option value="45">45 segundos</option><option value="60">1 minuto</option><option value="0">Entero</option><option value="-1">Lo paso yo a mano</option></select>
+   <label class="lbl" for="bgFrom">Desde dónde</label>
+   <select id="bgFrom"><option value="0">Desde el principio</option><option value="0.3">Más adelante (cerca del estribillo)</option></select>
+   <div class="row"><button class="go" id="bgGo">Mezclar y empezar</button></div>
+   <p class="note" id="bgMsg"></p>
+  </section>
+  <section class="box k-only">
    <h3>Anotar a alguien</h3>
    <label class="lbl" for="who">¿Quién canta?</label>
    <input type="text" id="who" placeholder="Nombre o apodo" autocomplete="off">
@@ -192,12 +212,12 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px s
 
  <div class="col">
   <section class="box">
-   <h3>Fila</h3>
+   <h3><span class="k-only">Fila</span><span class="b-only">Próximos temas</span></h3>
    <ol class="q" id="queue"></ol>
    <p class="empty" id="qEmpty">Todavía no hay nadie anotado.</p>
   </section>
   <section class="box">
-   <h3>Ya cantaron</h3>
+   <h3><span class="k-only">Ya cantaron</span><span class="b-only">Ya salieron</span></h3>
    <ol class="q done" id="done"></ol>
    <p class="empty" id="dEmpty">Nadie todavía.</p>
    <div class="row" id="dRow" hidden><button class="sm" id="bClear">Borrar la lista</button></div>
@@ -308,9 +328,10 @@ const ownMsg=()=>{const n=Object.keys(OWN).length;$('ownMsg').textContent=n?`Cor
 const bc=new BroadcastChannel('karaoke-pantalla');
 let lastSeen=0;
 let bgNow=()=>null,bgPick=()=>null;
-const pub=()=>{const base={type:'state',size:S.size,next:S.queue.slice(0,5).map(x=>x.who),bg:bgNow()};
+const BINGO=()=>S.modo==='bingo';
+const pub=()=>{const base={type:'state',size:S.size,next:BINGO()?[]:S.queue.slice(0,5).map(x=>x.who),bg:bgNow(),bingo:BINGO(),over:BINGO()&&!cur&&!S.queue.length&&S.done.some(x=>x.bingo)};
  if(!cur)bc.postMessage({...base,mode:'idle'});
- else bc.postMessage({...base,mode:cur.mode,who:cur.it.who,title:cur.it.title,artist:cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i});
+ else bc.postMessage({...base,mode:cur.mode,who:cur.bingo?'':cur.it.who,title:cur.bingo&&!cur.reveal?'':cur.it.title,artist:cur.bingo&&!cur.reveal?'':cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i,n:cur.n});
  pubT()};
 const pubT=()=>{if(cur&&cur.eng)bc.postMessage({type:'t',pos:cur.eng.now()+cur.off,at:Date.now(),paused:cur.eng.paused(),i:cur.i})};
 bc.onmessage=e=>{const m=e.data||{};if(m.type==='hello'||m.type==='alive'){lastSeen=Date.now();scrStatus();if(m.type==='hello')pub()}};
@@ -395,7 +416,7 @@ const loadPlaylists=async()=>{try{const out=[];let url='/me/playlists?limit=50';
 const isFiesta=p=>/frambu\W{0,2}s?\s*(karabingo|karaoke\s+fiesta)/i.test(p.name||'');
 const plRender=()=>{const f=PL.filter(isFiesta);const all=S.allPl||!f.length;const L=all?PL:f;
  $('pl').innerHTML='<option value="">Buscar en todo Spotify</option>'+L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
- $('plAll').checked=all;$('plAllBox').hidden=!f.length;
+ $('plAll').checked=all;$('plAllBox').hidden=!f.length;bgPlRender();
  $('plMsg').textContent=f.length?(all?`Mostrando tus ${PL.length} listas.`:`Mostrando solo tus fiestas: las listas con «Frambu Karabingo» o «Frambu's Karaoke Fiesta» en el nombre.`):'Para que aparezcan solo tus fiestas, poné «Frambu Karabingo» en el nombre de esas listas.';
  if(L.some(p=>p.id===S.pl)){$('pl').value=S.pl;loadTracks()}else if($('pl').value!==S.pl){S.pl='';save()}};
 const loadTracks=async()=>{const id=$('pl').value;S.pl=id;save();tracks=[];pick=null;
@@ -496,13 +517,39 @@ $('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
 const voz=(k,force)=>{const a=(S.voz||force)?VOZ[k==='f'?S.vozFin:k]:VOZ.ap;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
 $('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);
 
+/* ---------- modo bingo ---------- */
+if(!S.modo)S.modo='karaoke';if(S.bgDur===undefined)S.bgDur='30';if(S.bgFrom===undefined)S.bgFrom='0';
+const bgPlRender=()=>{const f=PL.filter(isFiesta);const L=f.length?f:PL;
+ $('bgPl').innerHTML=L.length?L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''):'<option value="">Conectá Spotify para ver tus fiestas</option>';
+ if(L.some(p=>p.id===S.bgPl))$('bgPl').value=S.bgPl};
+const modeShow=()=>{const b=BINGO();document.body.classList.toggle('bingo',b);$('mK').setAttribute('aria-pressed',!b);$('mB').setAttribute('aria-pressed',b);bgPlRender()};
+const setMode=m=>{if(m===S.modo)return;if(cur)endAll();S.modo=m;save();modeShow();renderQueue();renderNow();pub()};
+$('mK').onclick=()=>setMode('karaoke');$('mB').onclick=()=>setMode('bingo');
+$('bgDur').value=S.bgDur;$('bgFrom').value=S.bgFrom;
+$('bgDur').onchange=e=>{S.bgDur=e.target.value;save()};$('bgFrom').onchange=e=>{S.bgFrom=e.target.value;save()};
+$('bgPl').onchange=e=>{S.bgPl=e.target.value;save()};
+$('bgGo').onclick=async()=>{const id=$('bgPl').value;if(!id)return $('bgMsg').textContent='Primero conectá Spotify en Configuración y elegí una fiesta.';
+ S.bgPl=id;S.pl=id;$('bgMsg').textContent='Cargando la fiesta…';const T=[];
+ try{let url=`/playlists/${id}/items?limit=50`;while(url&&T.length<1000){const j=await api(url);(j?.items||[]).forEach(x=>{const t=trackOf(x?.item||x?.track);if(t)T.push(t)});url=j?.next||''}}
+ catch(e){return $('bgMsg').textContent=e.message}
+ bingoLoad(T,id)};
+const bingoLoad=(T,id)=>{T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
+ if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
+ $('bgMsg').textContent=`Listo: ${T.length} temas mezclados.`;renderQueue();renderNow();pub();startNext()};
+window.__bingoLoad=bingoLoad;
+$('bRev').onclick=()=>{if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
+
 /* ---------- fila ---------- */
 const renderQueue=()=>{const Q=S.queue;
+ if(BINGO()){$('queue').innerHTML='';$('qEmpty').hidden=false;$('qEmpty').textContent=Q.length?`Quedan ${Q.length} temas. Están ocultos para que sea sorpresa.`:'No quedan temas. Elegí una fiesta y tocá «Mezclar y empezar».';
+  const D=S.done.filter(x=>x.bingo);$('done').innerHTML=D.slice().reverse().map(x=>`<li><div><b>${esc(x.title)}</b><em>${esc(x.artist)}</em></div></li>`).join('');
+  $('dEmpty').hidden=D.length>0;$('dEmpty').textContent='Todavía no salió ninguno.';$('dRow').hidden=!S.done.length;$('bNext').disabled=!Q.length;return}
+ $('qEmpty').textContent='Todavía no hay nadie anotado.';$('dEmpty').textContent='Nadie todavía.';
  $('queue').innerHTML=Q.map((x,i)=>`<li><div><b>${esc(x.who)}</b><em>${esc(x.title)} · ${esc(x.artist)}</em></div>
   <div class="acts"><button class="go" data-a="go" data-i="${i}" aria-label="Que cante ${esc(x.who)} ahora">Cantar</button><button data-a="up" data-i="${i}" ${i?'':'disabled'} aria-label="Subir a ${esc(x.who)}">↑</button><button data-a="dn" data-i="${i}" ${i<Q.length-1?'':'disabled'} aria-label="Bajar a ${esc(x.who)}">↓</button><button data-a="ed" data-i="${i}" aria-label="Letra de ${esc(x.title)}">Letra</button><button data-a="x" data-i="${i}" aria-label="Sacar a ${esc(x.who)} de la fila">✕</button></div></li>`).join('');
  $('qEmpty').hidden=Q.length>0;
- $('done').innerHTML=S.done.slice().reverse().map(x=>`<li><div><b>${esc(x.who)}</b><em>${esc(x.title)} · ${esc(x.artist)}</em></div><div class="acts"><button data-a="ed" data-id="${x.id}" aria-label="Corregir la letra de ${esc(x.title)}">Letra</button><button data-a="again" data-id="${x.id}" aria-label="Volver a anotar a ${esc(x.who)}">Otra vez</button></div></li>`).join('');
- $('dEmpty').hidden=S.done.length>0;$('dRow').hidden=!S.done.length;
+ $('done').innerHTML=S.done.filter(x=>!x.bingo).reverse().map(x=>`<li><div><b>${esc(x.who)}</b><em>${esc(x.title)} · ${esc(x.artist)}</em></div><div class="acts"><button data-a="ed" data-id="${x.id}" aria-label="Corregir la letra de ${esc(x.title)}">Letra</button><button data-a="again" data-id="${x.id}" aria-label="Volver a anotar a ${esc(x.who)}">Otra vez</button></div></li>`).join('');
+ $('dEmpty').hidden=S.done.some(x=>!x.bingo);$('dRow').hidden=!S.done.length;
  $('bNext').disabled=!Q.length};
 $('queue').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,Q=S.queue;
  if(b.dataset.a==='up')[Q[i-1],Q[i]]=[Q[i],Q[i-1]];
@@ -554,21 +601,25 @@ let cur=null;// {it,mode:'count'|'sing'|'end',eng,L,sync,i,off,endsAt}
 const COUNT=5;
 const stopCur=()=>{if(!cur)return;clearTimeout(cur.tm);try{cur.eng?.stop()}catch(e){}};
 const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
- if(cur){stopCur();if(cur.mode==='sing')S.done.push(cur.it)}
+ if(cur){stopCur();if(cur.mode==='sing')S.done.push(cur.bingo?{...cur.it,bingo:true}:cur.it)}
  const it=S.queue[0];
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+COUNT*1000,userPaused:false,started:false,bg:bgPick(it)};
- renderQueue();renderNow();pub();voz('a');
+ const bg=BINGO(),wait=bg?0:COUNT;
+ const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+wait*1000,userPaused:false,started:false,bg:bgPick(it),bingo:bg,n:bg?S.done.filter(x=>x.bingo).length+1:0,reveal:false};
+ renderQueue();renderNow();pub();if(!bg)voz('a');
  const prep=(async()=>{const p=parseLyr(await getLyr(it));if(cur!==me)return;
   if(!p.L.length)Object.assign(p,{sync:false,L:[{t:null,x:'No encontré la letra de esta canción.'},{t:null,x:'¡A cantar de memoria!'}]});
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
- await Promise.all([prep,new Promise(r=>me.tm=setTimeout(r,COUNT*1000))]);
+ await Promise.all([prep,new Promise(r=>me.tm=setTimeout(r,wait*1000))]);
  if(cur!==me||!me.eng)return;
- try{me.eng.vol(S.vol/100);await me.eng.start()}catch(e){say(e.message)}
+ let from=0;if(bg){from=(+S.bgFrom||0)*(it.dur||0);const clip=+S.bgDur;if(clip>0)me.clipEnd=from+clip;if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
+ try{me.eng.vol(S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
  if(cur!==me)return;me.mode='sing';renderNow();pub()};
-const finish=()=>{if(!cur||cur.mode!=='sing')return;stopCur();cur.mode='end';voz('f');S.done.push(cur.it);save();renderQueue();renderNow();pub()};
+const finish=()=>{if(!cur||cur.mode!=='sing')return;stopCur();
+ if(cur.bingo){cur.mode='end';S.done.push({...cur.it,bingo:true});save();if(S.queue.length&&+S.bgDur>=0)return startNext();cur=null;renderQueue();renderNow();pub();return}
+ cur.mode='end';voz('f');S.done.push(cur.it);save();renderQueue();renderNow();pub()};
 const endAll=()=>{if(!cur)return;stopCur();if(cur.mode==='count')S.queue.unshift(cur.it);cur=null;save();renderQueue();renderNow();pub()};
 $('bNext').onclick=()=>isRemote()?cmd('next'):startNext();
 $('bStop').onclick=()=>{if(isRemote()&&!cur)return cmd('stop');if(cur?.mode==='sing')finish();else endAll()};
@@ -593,13 +644,18 @@ const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='si
  $('bStop').textContent=c?.mode==='end'?'Cerrar':c?.mode==='count'?'Cancelar':'Terminar';
  $('bPause').textContent=sing&&c.userPaused?'Seguir':'Pausa';
  $('lBox').hidden=!(sing&&!c.sync);offShow();fShow();
- $('bNext').textContent=c&&c.mode!=='end'?'Pasar al siguiente':'Que cante el siguiente';
+ $('bNext').textContent=BINGO()?'Siguiente tema':c&&c.mode!=='end'?'Pasar al siguiente':'Que cante el siguiente';
  if(!c&&isRemote()&&RN&&RN.mode){$('nState').textContent=RN.mode==='count'?'Preparándose… (en la compu)':RN.mode==='end'?'Terminó':'Cantando ahora (en la compu)';$('nWho').textContent=RN.who||RN.title;$('nSong').textContent=`${RN.title} · ${RN.artist}`;$('nBar').style.width='0';$('nT').textContent=$('nD').textContent='';say('La letra se ve en la tele.');$('bStop').disabled=false;$('bStop').textContent='Terminar';$('bNext').textContent='Que cante el siguiente';return}
- if(!c){$('nState').textContent='Nadie cantando';const q=S.queue[0];$('nWho').textContent=q?`Sigue: ${q.who}`:'¡Anotá a la primera persona!';
+ if(!c&&BINGO()){$('bRev').disabled=true;$('nState').textContent='Bingo';$('nWho').textContent=S.queue.length?`Quedan ${S.queue.length} temas`:'Bingo musical';
+  $('nSong').textContent=S.queue.length?'Tocá «Siguiente tema» para seguir.':'Elegí la fiesta abajo y tocá «Mezclar y empezar».';$('bNext').textContent='Siguiente tema';
+  $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
+ if(!c){$('bRev').disabled=true;$('nState').textContent='Nadie cantando';const q=S.queue[0];$('nWho').textContent=q?`Sigue: ${q.who}`:'¡Anotá a la primera persona!';
   $('nSong').textContent=q?`${q.title} · ${q.artist}`:'Cuando haya gente en la fila, tocá «Que cante el siguiente».';
   $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
- $('nState').textContent=c.mode==='count'?'Preparándose…':c.mode==='end'?'Terminó':'Cantando ahora';
- $('nWho').textContent=c.it.who||c.it.title;$('nSong').textContent=`${c.it.title} · ${c.it.artist}`;
+ $('nState').textContent=c.mode==='count'?'Preparándose…':c.mode==='end'?'Terminó':c.bingo?'Sonando':'Cantando ahora';
+ if(c.bingo){$('nWho').textContent='Tema '+c.n;$('nSong').innerHTML=c.reveal?esc(`${c.it.title} · ${c.it.artist}`):'<span class="hidden-t">• • • oculto • • •</span>'}
+ else{$('nWho').textContent=c.it.who||c.it.title;$('nSong').textContent=`${c.it.title} · ${c.it.artist}`}
+ $('bRev').disabled=!(c.bingo&&c.mode==='sing');$('bRev').textContent=c.reveal?'Ocultar el tema':'Mostrar el tema';
  if(c.mode==='end')$('nLine').innerHTML=`<b>¡Aplausos!</b><span>${S.queue.length?'Sigue '+esc(S.queue[0].who)+'.':'No hay nadie más en la fila.'}</span>`;
  else if(c.mode==='count')say('Cuenta regresiva en la tele…');
  else renderLine()};
@@ -609,6 +665,7 @@ const tick=()=>{const c=cur;if(!c||c.mode!=='sing'||!c.eng)return;
  const t=c.eng.now(),d=c.eng.dur||0;
  $('nT').textContent=mmss(t);$('nD').textContent=mmss(d);$('nBar').style.width=d?Math.min(100,t/d*100)+'%':'0';
  if(c.sync){const tt=t+c.off;let i=-1;for(let j=0;j<c.L.length;j++){if(c.L[j].t<=tt)i=j;else break}if(i!==c.i){c.i=i;renderLine();pubT()}}
+ if(c.clipEnd&&t>=c.clipEnd)return finish();
  if(d&&c.eng.kind!=='follow'&&t>=d-(c.eng.kind==='sp'?0.4:0.05))return finish();
  const now=Date.now();if(now-beat>1000){beat=now;pubT()}};
 const loop=()=>{requestAnimationFrame(loop);tick();edTick()};requestAnimationFrame(loop);
@@ -712,7 +769,7 @@ $('bRoomOff').onclick=()=>{ROOM.es?.close();ROOM.code='';try{localStorage.remove
 $('bCel').onclick=()=>{if(!ROOM.code)$('bRoom').click();$('cfg').open=true;$('roomBox').scrollIntoView({behavior:'smooth',block:'center'})};
 listen();roomRender();setInterval(roomRender,5000);
 
-renderQueue();renderNow();ownMsg();findHint();pub();spInit();
+modeShow();renderQueue();renderNow();ownMsg();findHint();pub();spInit();
 }
 </script>
 </body>
