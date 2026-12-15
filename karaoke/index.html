@@ -191,7 +191,8 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
    </section>
    <section>
     <h4>Voz de la presentadora</h4>
-    <label style="display:flex;gap:10px;align-items:center;margin-top:6px"><input type="checkbox" id="vozOn" style="width:22px;height:22px"> Decir «Let the music play!» al arrancar y «Shantay, you stay!» al terminar</label>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:6px"><input type="checkbox" id="vozOn" style="width:22px;height:22px"> Aplausos y «Let the music play!» al arrancar, «Shantay, you stay!» y aplausos al terminar</label>
+    <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
     <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button></div>
    </section>
    <section id="fBox">
@@ -296,12 +297,16 @@ const parseLyr=txt=>{const out=[];let sync=false;
 const toLrc=L=>L.map(l=>`[${fmtT(l.t)}]${l.x}`).join('\n');
 const LYC={};// base pública, en memoria por uri
 const baseLyr=async(it,force)=>{if(it.lrc)return it.lrc;if(!force&&LYC[it.uri]!==undefined)return LYC[it.uri];
- let j=null;const art=(it.artist||'').split(',')[0].trim();const tt=it.title.replace(/\s+-\s+.*$/,'').replace(/\s*[\(\[][^)\]]*[\)\]]/g,'').trim();
+ let j=null;let art=(it.artist||'').split(',')[0].trim();
+ // versiones karaoke o instrumentales: buscamos la letra de la canción original
+ const kar=/karaoke|instrumental|backing track|in the style of|originally performed|made famous|sing2|pista/i.test(it.title+' '+it.artist);
+ if(kar){const m=it.title.match(/(?:originally performed by|in the style of|as made famous by|made famous by|popularized by|al estilo de|hecho famoso por)\s+([^()\[\]]+?)\s*(?:[)\]]|$|\s-\s)/i);art=m?m[1].trim():(/karaoke|instrumental|sing2|backing|pista/i.test(art)?'':art)}
+ const tt=it.title.replace(/\s+-\s+.*$/,'').replace(/\s*[\(\[][^)\]]*[\)\]]/g,'').trim();
  const pickBest=a=>{const near=a.filter(z=>!it.dur||Math.abs((z.duration||0)-it.dur)<8);return near.find(z=>z.syncedLyrics)||a.find(z=>z.syncedLyrics)||a.find(z=>z.plainLyrics)||null};
  const srch=async p=>{const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams(p));return r.ok?await r.json():[]};
- try{if(it.dur){const r=await fetch('https://lrclib.net/api/get?'+new URLSearchParams({track_name:it.title,artist_name:art,duration:Math.round(it.dur)}));j=r.ok?await r.json():null}
-  if(!j||!j.syncedLyrics){const b=pickBest(await srch({track_name:tt,artist_name:art}));if(b&&(b.syncedLyrics||!j))j=b}
-  if(!j||!j.syncedLyrics){const b=pickBest(await srch({q:tt+' '+art.split(' ')[0]}));if(b&&(b.syncedLyrics||!j))j=b}}
+ try{if(it.dur&&!kar){const r=await fetch('https://lrclib.net/api/get?'+new URLSearchParams({track_name:it.title,artist_name:art,duration:Math.round(it.dur)}));j=r.ok?await r.json():null}
+  if(!j||!j.syncedLyrics){const b=pickBest(await srch(art?{track_name:tt,artist_name:art}:{track_name:tt}));if(b&&(b.syncedLyrics||!j))j=b}
+  if(!j||!j.syncedLyrics){const b=pickBest(await srch({q:(tt+' '+art.split(' ')[0]).trim()}));if(b&&(b.syncedLyrics||!j))j=b}}
  catch(e){return ''}
  return LYC[it.uri]=j?.syncedLyrics||j?.plainLyrics||''};
 const getLyr=async it=>OWN[it.uri]?.lrc||baseLyr(it);
@@ -452,9 +457,10 @@ const fClean=async id=>{if(!id.startsWith('u:')||FS.groups.some(g=>g.items.inclu
 fRender();$('cfg').addEventListener('toggle',()=>{if($('cfg').open)fRender()});
 
 /* ---------- voz de la presentadora ---------- */
-const VOZ={a:new Audio('voces/arranque.mp3'),f:new Audio('voces/final.mp3')};VOZ.a.preload=VOZ.f.preload='auto';
+const VOZ={a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
+if(!S.vozFin)S.vozFin='rupaul';$('vozFin').value=S.vozFin;$('vozFin').onchange=e=>{S.vozFin=e.target.value;save()};
 if(S.voz===undefined)S.voz=true;$('vozOn').checked=S.voz;$('vozOn').onchange=e=>{S.voz=e.target.checked;save()};
-const voz=(k,force)=>{if(!S.voz&&!force)return;const a=VOZ[k];try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
+const voz=(k,force)=>{if(!S.voz&&!force)return;const a=VOZ[k==='f'?S.vozFin:k];try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
 $('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);
 
 /* ---------- fila ---------- */

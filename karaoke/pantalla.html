@@ -56,21 +56,19 @@ h1,h2{font-family:Poppins,sans-serif;font-weight:800;margin:0;line-height:1.05;l
 #sBar i{display:block;height:100%;width:0;background:var(--lem);box-shadow:0 0 10px var(--lem)}
 .plain .lc{background:none;color:var(--lem)}
 #eWho{font-size:clamp(50px,9vw,140px);color:#fff}
-/* deco: bola disco que se balancea, haz de luz y brillos */
+/* deco: bola disco que se balancea y brillos */
 #deco{position:fixed;inset:0;z-index:2;pointer-events:none;transition:opacity 1s}
 body.sing #deco{opacity:0}
 #ball{position:absolute;left:50%;top:-9vh;width:24vh;margin-left:-12vh;transform-origin:50% 0;animation:sway 7s ease-in-out infinite alternate}
 #ball>img{width:100%;display:block;filter:drop-shadow(0 0 4vh rgba(255,60,160,.45))}
-#haz{position:absolute;left:50%;top:11vh;width:96vh;margin-left:-48vh;mix-blend-mode:screen;transform-origin:50% 0;animation:sway 7s ease-in-out infinite alternate,beam 3.5s ease-in-out infinite alternate;opacity:.5}
 @keyframes sway{from{transform:rotate(-3.5deg)}to{transform:rotate(3.5deg)}}
-@keyframes beam{from{opacity:.28}to{opacity:.62}}
 .tw{position:absolute;width:var(--w,24%);transform:translate(-50%,-50%) scale(0);animation:tw 2.8s ease-in-out infinite;animation-delay:var(--d,0s);mix-blend-mode:screen}
 @keyframes tw{0%,62%,100%{transform:translate(-50%,-50%) scale(0) rotate(0)}76%{transform:translate(-50%,-50%) scale(1) rotate(25deg)}88%{transform:translate(-50%,-50%) scale(.35) rotate(40deg)}}
 .logo{position:relative}
 .logo .tw{--w:.9em}
 #brand .tw{--w:1.4em}
 .v#idle,.v#count,.v#end{padding-top:24vh}
-@media(prefers-reduced-motion:reduce){#ball,#haz,.tw{animation:none}.tw{display:none}}
+@media(prefers-reduced-motion:reduce){#ball,.tw{animation:none}.tw{display:none}}
 #hint{position:fixed;z-index:3;bottom:12px;right:16px;font-size:14px;color:var(--mute);opacity:.6}
 #paused{position:fixed;z-index:3;top:40%;left:0;right:0;text-align:center;font:800 clamp(40px,6vw,90px) Poppins,sans-serif;color:var(--lem);display:none;text-shadow:0 0 30px #000}
 </style>
@@ -78,7 +76,6 @@ body.sing #deco{opacity:0}
 <body>
 <div id="bg"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div></div><div id="shade"></div>
 <div id="deco" aria-hidden="true">
- <img id="haz" src="deco/haz.webp" alt="">
  <div id="ball"><img src="deco/bola.webp" alt="">
   <img class="tw" src="deco/brillo-chico.webp" alt="" style="left:30%;top:52%;--d:0s">
   <img class="tw" src="deco/brillo-chico.webp" alt="" style="left:68%;top:44%;--d:.9s;--w:30%">
