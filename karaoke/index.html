@@ -184,15 +184,22 @@ body:not(.bingo) .b-only{display:none!important}
 
   <section class="box b-only" id="bingoBox">
    <h3>Bingo musical</h3>
-   <p class="note" style="margin-top:0">Los temas de la fiesta pasan mezclados y solos. En la tele no aparecen nombres y el título queda oculto hasta que toques «Mostrar el tema». La letra se ve igual, para acompañar.</p>
+   <p class="note" style="margin-top:0">Elegí la fiesta y tocá «Preparar el bingo»: aparece el QR para que cada uno saque su cartón. Después, con «Siguiente tema», los temas pasan mezclados y solos. En la tele no aparecen nombres y el título queda oculto hasta que toques «Mostrar el tema». La letra se ve igual, para acompañar.</p>
    <label class="lbl" for="bgPl">Fiesta</label>
    <select id="bgPl"></select>
    <label class="lbl" for="bgDur">Cuánto suena cada tema</label>
    <select id="bgDur"><option value="20">20 segundos</option><option value="30">30 segundos</option><option value="45">45 segundos</option><option value="60">1 minuto</option><option value="0">Entero</option><option value="-1">Lo paso yo a mano</option></select>
    <label class="lbl" for="bgFrom">Desde dónde</label>
    <select id="bgFrom"><option value="0">Desde el principio</option><option value="0.3">Más adelante (cerca del estribillo)</option></select>
-   <div class="row"><button class="go" id="bgGo">Mezclar y empezar</button></div>
+   <div class="row"><button class="go" id="bgGo">Preparar el bingo</button></div>
    <p class="note" id="bgMsg"></p>
+   <div id="bgCards" hidden>
+    <h4 style="margin:16px 0 4px">Cartones</h4>
+    <p class="note" style="margin-top:0">Todos escanean el mismo QR y a cada uno le sale un cartón distinto en el celu.</p>
+    <div id="bgQr" style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin-top:6px;line-height:0"></div>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="bgQrTv" style="width:22px;height:22px"> Mostrar el QR en la tele (grande antes de empezar, chiquito en un costado durante los temas)</label>
+    <div class="row"><label for="bgN">Cartones para imprimir</label><input type="number" id="bgN" min="1" max="400" value="20" style="width:90px;background:#fff;color:#1a0010;border:0;border-radius:12px;padding:10px;min-height:44px;font:inherit"><button id="bgPrint">Imprimir (4 por hoja)</button></div>
+   </div>
   </section>
   <section class="box k-only">
    <h3>Anotar a alguien</h3>
@@ -329,7 +336,7 @@ const bc=new BroadcastChannel('karaoke-pantalla');
 let lastSeen=0;
 let bgNow=()=>null,bgPick=()=>null;
 const BINGO=()=>S.modo==='bingo';
-const pub=()=>{const base={type:'state',size:S.size,next:BINGO()?[]:S.queue.slice(0,5).map(x=>x.who),bg:bgNow(),bingo:BINGO(),over:BINGO()&&!cur&&!S.queue.length&&S.done.some(x=>x.bingo)};
+const pub=()=>{const base={type:'state',size:S.size,next:BINGO()?[]:S.queue.slice(0,5).map(x=>x.who),bg:bgNow(),bingo:BINGO(),qr:BINGO()&&S.qrTv!==false?QRSVG:'',over:BINGO()&&!cur&&!S.queue.length&&S.done.some(x=>x.bingo)};
  if(!cur)bc.postMessage({...base,mode:'idle'});
  else bc.postMessage({...base,mode:cur.mode,who:cur.bingo?'':cur.it.who,title:cur.bingo&&!cur.reveal?'':cur.it.title,artist:cur.bingo&&!cur.reveal?'':cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i,n:cur.n});
  pubT()};
@@ -533,15 +540,31 @@ $('bgGo').onclick=async()=>{const id=$('bgPl').value;if(!id)return $('bgMsg').te
  try{let url=`/playlists/${id}/items?limit=50`;while(url&&T.length<1000){const j=await api(url);(j?.items||[]).forEach(x=>{const t=trackOf(x?.item||x?.track);if(t)T.push(t)});url=j?.next||''}}
  catch(e){return $('bgMsg').textContent=e.message}
  bingoLoad(T,id)};
-const bingoLoad=(T,id)=>{T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
+const bgClean=t=>{const tt=t.title.replace(/\s+-\s+.*$/,'').replace(/\s*[\(\[][^)\]]*[\)\]]/g,'').trim()||t.title;
+ let a=(t.artist||'').split(',')[0].trim();const m=t.title.match(/(?:originally performed by|in the style of|as made famous by|made famous by|popularized by)\s+([^()\[\]]+?)\s*(?:[)\]]|$|\s-\s)/i);
+ if(m)a=m[1].trim();else if(/karaoke|instrumental|sing2|backing|pista/i.test(a))a='';return[tt.slice(0,36).replace(/[\t\n]/g,' '),a.slice(0,20).replace(/[\t\n]/g,' ')]};
+const b64u=u8=>{let s='';u8.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const deflate=async str=>new Uint8Array(await new Response(new Blob([new TextEncoder().encode(str)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+let QRSVG='';
+const cartonBase=()=>location.origin+location.pathname.replace(/[^/]*$/,'')+'carton.html#d=';
+const bgCardsShow=async()=>{if(!S.bgD){$('bgCards').hidden=true;QRSVG='';return}
+ $('bgCards').hidden=false;$('bgQrTv').checked=S.qrTv!==false;
+ try{await qrLib();const q=qrcode(0,'L');q.addData(cartonBase()+S.bgD);q.make();QRSVG=q.createSvgTag({cellSize:3,margin:2});$('bgQr').innerHTML=QRSVG}catch(e){$('bgQr').textContent='No pude armar el QR.'}
+ pub()};
+$('bgQrTv').onchange=e=>{S.qrTv=e.target.checked;save();pub()};
+$('bgPrint').onclick=()=>{if(!S.bgD)return;const n=Math.max(1,Math.min(400,+$('bgN').value||20));window.open(cartonBase()+S.bgD+'&print='+n,'_blank')};
+const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').replace(/^.*?(karabingo|fiesta)\s*/i,'').trim();
+ try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
+ T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
- $('bgMsg').textContent=`Listo: ${T.length} temas mezclados.`;renderQueue();renderNow();pub();startNext()};
+ $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Siguiente tema» arriba para arrancar.`;renderQueue();renderNow();bgCardsShow()};
 window.__bingoLoad=bingoLoad;
+bgCardsShow();
 $('bRev').onclick=()=>{if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
 
 /* ---------- fila ---------- */
 const renderQueue=()=>{const Q=S.queue;
- if(BINGO()){$('queue').innerHTML='';$('qEmpty').hidden=false;$('qEmpty').textContent=Q.length?`Quedan ${Q.length} temas. Están ocultos para que sea sorpresa.`:'No quedan temas. Elegí una fiesta y tocá «Mezclar y empezar».';
+ if(BINGO()){$('queue').innerHTML='';$('qEmpty').hidden=false;$('qEmpty').textContent=Q.length?`Quedan ${Q.length} temas. Están ocultos para que sea sorpresa.`:'No quedan temas. Elegí una fiesta y tocá «Preparar el bingo».';
   const D=S.done.filter(x=>x.bingo);$('done').innerHTML=D.slice().reverse().map(x=>`<li><div><b>${esc(x.title)}</b><em>${esc(x.artist)}</em></div></li>`).join('');
   $('dEmpty').hidden=D.length>0;$('dEmpty').textContent='Todavía no salió ninguno.';$('dRow').hidden=!S.done.length;$('bNext').disabled=!Q.length;return}
  $('qEmpty').textContent='Todavía no hay nadie anotado.';$('dEmpty').textContent='Nadie todavía.';
@@ -647,7 +670,7 @@ const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='si
  $('bNext').textContent=BINGO()?'Siguiente tema':c&&c.mode!=='end'?'Pasar al siguiente':'Que cante el siguiente';
  if(!c&&isRemote()&&RN&&RN.mode){$('nState').textContent=RN.mode==='count'?'Preparándose… (en la compu)':RN.mode==='end'?'Terminó':'Cantando ahora (en la compu)';$('nWho').textContent=RN.who||RN.title;$('nSong').textContent=`${RN.title} · ${RN.artist}`;$('nBar').style.width='0';$('nT').textContent=$('nD').textContent='';say('La letra se ve en la tele.');$('bStop').disabled=false;$('bStop').textContent='Terminar';$('bNext').textContent='Que cante el siguiente';return}
  if(!c&&BINGO()){$('bRev').disabled=true;$('nState').textContent='Bingo';$('nWho').textContent=S.queue.length?`Quedan ${S.queue.length} temas`:'Bingo musical';
-  $('nSong').textContent=S.queue.length?'Tocá «Siguiente tema» para seguir.':'Elegí la fiesta abajo y tocá «Mezclar y empezar».';$('bNext').textContent='Siguiente tema';
+  $('nSong').textContent=S.queue.length?'Tocá «Siguiente tema» para seguir.':'Elegí la fiesta abajo y tocá «Preparar el bingo».';$('bNext').textContent='Siguiente tema';
   $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
  if(!c){$('bRev').disabled=true;$('nState').textContent='Nadie cantando';const q=S.queue[0];$('nWho').textContent=q?`Sigue: ${q.who}`:'¡Anotá a la primera persona!';
   $('nSong').textContent=q?`${q.title} · ${q.artist}`:'Cuando haya gente en la fila, tocá «Que cante el siguiente».';
@@ -754,7 +777,7 @@ const onMsg=async d=>{if(!d||d.from===DEV)return;
 const listen=()=>{ROOM.es?.close();if(!ROOM.code)return;
  const es=ROOM.es=new EventSource(`https://ntfy.sh/${topic()}/sse?since=12h`);
  es.onmessage=async e=>{try{const m=JSON.parse(e.data);if(m.event&&m.event!=='message')return;onMsg(await unpack(m.message||''))}catch(err){}}};
-const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
+const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='lib/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
 const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
  $('roomTag').textContent=isRemote()?'Control remoto conectado':'Celu conectado';
  const link=on?`${RED}#sala=${ROOM.code}&cid=${encodeURIComponent(sp.cid)}`:'';
