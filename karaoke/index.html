@@ -193,7 +193,8 @@ body:not(.bingo) .b-only{display:none!important}
    <select id="bgMin"><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="20">20 minutos</option><option value="25">25 minutos</option><option value="30">30 minutos</option><option value="40">40 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option></select></div>
    <p class="note" id="bgEst" style="color:var(--lem)"></p>
    <label class="lbl" for="bgFrom">Desde dónde</label>
-   <select id="bgFrom"><option value="0">Desde el principio</option><option value="0.3">Más adelante (cerca del estribillo)</option></select>
+   <select id="bgFrom"><option value="coro">Un poco antes del estribillo, y que lo termine</option><option value="voz">Desde donde empieza a cantar (sin la intro)</option><option value="0">Desde el principio</option></select>
+   <p class="note" style="margin-top:4px">Para encontrar el estribillo uso la letra sincronizada. Si un tema no la tiene, arranca cerca del 30%.</p>
    <div class="row"><button class="go" id="bgGo">Preparar el bingo</button></div>
    <p class="note" id="bgMsg"></p>
    <div id="bgCards" hidden>
@@ -341,7 +342,7 @@ let bgNow=()=>null,bgPick=()=>null;
 const BINGO=()=>S.modo==='bingo';
 const pub=()=>{const base={type:'state',size:S.size,next:BINGO()?[]:S.queue.slice(0,5).map(x=>x.who),bg:bgNow(),bingo:BINGO(),qr:BINGO()&&S.qrTv!==false?QRSVG:'',over:BINGO()&&!cur&&!S.queue.length&&S.done.some(x=>x.bingo)};
  if(!cur)bc.postMessage({...base,mode:'idle'});
- else bc.postMessage({...base,mode:cur.mode,who:cur.bingo?'':cur.it.who,title:cur.bingo&&!cur.reveal?'':cur.it.title,artist:cur.bingo&&!cur.reveal?'':cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i,n:cur.n});
+ else bc.postMessage({...base,mode:cur.mode,who:cur.bingo?'':cur.it.who,title:cur.bingo&&!cur.reveal?'':cur.it.title,artist:cur.bingo&&!cur.reveal?'':cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i,n:cur.n,cF:cur.clipFrom,cE:cur.clipEnd});
  pubT()};
 const pubT=()=>{if(cur&&cur.eng)bc.postMessage({type:'t',pos:cur.eng.now()+cur.off,at:Date.now(),paused:cur.eng.paused(),i:cur.i})};
 bc.onmessage=e=>{const m=e.data||{};if(m.type==='hello'||m.type==='alive'){lastSeen=Date.now();scrStatus();if(m.type==='hello')pub()}};
@@ -528,7 +529,7 @@ const voz=(k,force)=>{const a=(S.voz||force)?VOZ[k==='f'?S.vozFin:k]:VOZ.ap;try{
 $('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);
 
 /* ---------- modo bingo ---------- */
-if(!S.modo)S.modo='karaoke';if(S.bgDur===undefined)S.bgDur='auto';if(S.bgMin===undefined)S.bgMin='20';if(S.bgFrom===undefined)S.bgFrom='0';
+if(!S.modo)S.modo='karaoke';if(S.bgDur===undefined)S.bgDur='auto';if(S.bgMin===undefined)S.bgMin='20';if(S.bgFrom===undefined||S.bgFrom==='0.3')S.bgFrom='coro';
 const bgPlRender=()=>{const f=PL.filter(isFiesta);const L=f.length?f:PL;
  $('bgPl').innerHTML=L.length?L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''):'<option value="">Conectá Spotify para ver tus fiestas</option>';
  if(L.some(p=>p.id===S.bgPl))$('bgPl').value=S.bgPl};
@@ -563,6 +564,20 @@ const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').repla
  $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Siguiente tema» arriba para arrancar.`;renderQueue();renderNow();bgCardsShow();bgEst()};
 window.__bingoLoad=bingoLoad;
 const GAP=1.5;
+// Dónde arranca cada tema en el bingo: busca el estribillo con la letra sincronizada (las líneas que más se repiten)
+const bgStart=(L,dur)=>{const m=S.bgFrom,n=x=>(x||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9ñ ]/g,'').replace(/\s+/g,' ').trim();
+ if(m==='0')return{from:0};
+ const sung=L.filter(l=>l.t!=null&&n(l.x).length>3);
+ if(!sung.length)return{from:m==='coro'?Math.round(dur*0.3):0};
+ const first=Math.max(0,sung[0].t-1.5);if(m==='voz')return{from:first};
+ const c={};sung.forEach(l=>c[n(l.x)]=(c[n(l.x)]||0)+1);
+ let best=null;sung.forEach(l=>{const k=c[n(l.x)];if(k>=2&&(!best||k>c[n(best.x)]))best=l});
+ if(!best)return{from:Math.max(first,Math.round(dur*0.3))};
+ let a=sung.indexOf(best),z=a;
+ while(a>0&&c[n(sung[a-1].x)]>=2&&best.t-sung[a-1].t<25&&sung[a].t-sung[a-1].t<10)a--;
+ while(z<sung.length-1&&c[n(sung[z+1].x)]>=2&&sung[z+1].t-sung[a].t<40&&sung[z+1].t-sung[z].t<10)z++;
+ const nx=sung[z+1]?.t??(sung[z].t+4);
+ return{from:Math.max(0,sung[a].t-4),end:Math.min(nx,sung[z].t+8)+1}};
 const bgN=()=>{const q=S.queue.length+S.done.filter(x=>x.bingo).length+(cur&&cur.bingo?1:0);if(q)return q;
  const p=PL.find(x=>x.id===S.bgPl);return p?.tracks?.total||p?.items?.total||45};
 const clipSec=()=>S.bgDur==='auto'?Math.max(10,Math.min(120,Math.round((+S.bgMin||20)*60/(0.91*bgN())-GAP))):+S.bgDur;
@@ -649,7 +664,7 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
  await Promise.all([prep,new Promise(r=>me.tm=setTimeout(r,wait*1000))]);
  if(cur!==me||!me.eng)return;
- let from=0;if(bg){from=(+S.bgFrom||0)*(it.dur||0);const clip=clipSec();if(clip>0)me.clipEnd=from+clip;if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
+ let from=0;if(bg){const cs=bgStart(me.sync?me.L:[],it.dur||0);from=cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+25));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
  try{me.eng.vol(S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
  if(cur!==me)return;me.mode='sing';renderNow();pub()};
 const finish=()=>{if(!cur||cur.mode!=='sing')return;stopCur();
