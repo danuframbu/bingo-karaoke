@@ -317,11 +317,11 @@ const loadPlaylists=async()=>{try{const out=[];let url='/me/playlists?limit=50';
   while(url&&out.length<200){const j=await api(url);out.push(...(j?.items||[]).filter(Boolean));url=j?.next||''}
   const me=(await api('/me').catch(()=>null))?.id;PL=out.filter(p=>!me||p.owner?.id===me);plRender()}
  catch(e){$('findMsg').textContent=/scope|permission|403|401/i.test(e.message)?'Para ver tus listas, tocá Desconectar y volvé a conectar Spotify en Configuración.':e.message}};
-const isFiesta=p=>/karabingo|fiesta|karaoke/i.test(p.name||'');
+const isFiesta=p=>/frambu\W{0,2}s?\s*karaoke\s+fiesta/i.test(p.name||'');
 const plRender=()=>{const f=PL.filter(isFiesta);const all=S.allPl||!f.length;const L=all?PL:f;
  $('pl').innerHTML='<option value="">Buscar en todo Spotify</option>'+L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
  $('plAll').checked=all;$('plAllBox').hidden=!f.length;
- $('plMsg').textContent=f.length?(all?`Mostrando tus ${PL.length} listas.`:`Mostrando solo tus fiestas: las listas que tienen «Karabingo», «Fiesta» o «Karaoke» en el nombre.`):'Para que aparezcan solo tus fiestas, poné «Karabingo», «Fiesta» o «Karaoke» en el nombre de esas listas.';
+ $('plMsg').textContent=f.length?(all?`Mostrando tus ${PL.length} listas.`:`Mostrando solo tus fiestas: las listas que empiezan con «Frambu's Karaoke Fiesta».`):'Para que aparezcan solo tus fiestas, poné «Frambu\'s Karaoke Fiesta» al principio del nombre de esas listas.';
  if(L.some(p=>p.id===S.pl)){$('pl').value=S.pl;loadTracks()}else if($('pl').value!==S.pl){S.pl='';save()}};
 const loadTracks=async()=>{const id=$('pl').value;S.pl=id;save();tracks=[];pick=null;
  $('findL').textContent=id?'Elegí la canción (o filtrá)':'¿Qué canción?';$('find').placeholder=id?'Filtrar por título o artista':'Título o artista';
