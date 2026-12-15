@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Frambu's Karaoke · anfitriona</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#2a0716;--pan:#430d25;--pan2:#5a1432;--ink:#fff3f6;--mute:#f2b8cb;--pink:#ff4f8b;--lem:#ffe14d;--ok:#7dffb0}
+:root{color-scheme:dark;--bg:#120007;--pan:rgba(38,4,18,.74);--pan2:#40102a;--ink:#fff6f8;--mute:#ffc6d9;--pink:#ff3d8b;--lem:#d8f23a;--ok:#7dffb0;--line:rgba(255,90,160,.32)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
-h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Poppins,system-ui,sans-serif}
+h1,h2,h3{font-family:Poppins,sans-serif;line-height:1.05;margin:0}
 h3{font-size:26px;margin-bottom:10px}
 a{color:var(--lem)}
 button,input,select,textarea{font:inherit;font-size:16px}
@@ -41,7 +41,7 @@ main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .bar i{display:block;height:100%;width:0;background:var(--pink)}
 .time{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;font-weight:700}
 .mini{background:var(--bg);border-radius:16px;padding:12px 16px;margin-top:14px;min-height:3.4em}
-.mini b{color:var(--lem);font:800 22px/1.2 "Baloo 2",sans-serif;display:block}
+.mini b{color:var(--lem);font:800 22px/1.2 Poppins,sans-serif;display:block}
 .mini span{color:var(--mute);font-size:15px}
 .ctl{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:14px}
 .ctl>div{display:flex;gap:6px;align-items:center}
@@ -53,7 +53,7 @@ main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .res em{display:block;font-style:normal;font-weight:400;font-size:14px;opacity:.8}
 .q{list-style:none;padding:0;margin:0;display:grid;gap:8px;counter-reset:q}
 .q li{background:var(--pan2);border-radius:16px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;counter-increment:q}
-.q li::before{content:counter(q);font:800 22px/1 "Baloo 2",sans-serif;color:var(--lem);width:1.4em;text-align:center}
+.q li::before{content:counter(q);font:800 22px/1 Poppins,sans-serif;color:var(--lem);width:1.4em;text-align:center}
 .q li b{display:block}
 .q li em{font-style:normal;color:var(--mute);font-size:14px;display:block;overflow-wrap:anywhere}
 .q .acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:end}
@@ -62,7 +62,7 @@ main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .done li{opacity:.8}
 .done li::before{content:"✓";color:var(--ok)}
 .empty{color:var(--mute);margin:0}
-details summary{cursor:pointer;font:800 22px/1.2 "Baloo 2",sans-serif;min-height:44px;display:flex;align-items:center}
+details summary{cursor:pointer;font:800 22px/1.2 Poppins,sans-serif;min-height:44px;display:flex;align-items:center}
 details section{border-top:2px solid var(--pan2);padding-top:12px;margin-top:12px}
 details h4{margin:0 0 4px;font-size:18px}
 
@@ -98,7 +98,7 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
 .tabs button[aria-selected=true]{background:var(--pink);color:#fff}
 .tap{background:var(--pan);border-radius:24px;padding:24px;text-align:center}
 .tap .p{color:var(--mute);opacity:.7;font-size:20px;min-height:1.6em}
-.tap .c{font:800 clamp(28px,4.4vw,48px)/1.15 "Baloo 2",sans-serif;color:var(--lem);margin:10px 0;min-height:1.2em}
+.tap .c{font:800 clamp(28px,4.4vw,48px)/1.15 Poppins,sans-serif;color:var(--lem);margin:10px 0;min-height:1.2em}
 .tap .n{color:var(--mute);font-size:20px;min-height:1.6em}
 .tap .big{min-height:88px;font-size:24px;padding:12px 48px;margin-top:10px}
 .lines{list-style:none;padding:0;margin:0;display:grid;gap:4px}
@@ -108,11 +108,40 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
 .lines li span.x{overflow-wrap:anywhere}
 .lines li span.x.gap{color:var(--mute);font-style:italic}
 .lines button{min-height:34px;min-width:34px;padding:2px 8px;font-size:14px;background:var(--pan2)}
+
+/* look Frambu's: fondo del salón difuminado, paneles de vidrio, lima y magenta */
+body{font-weight:500;font-size:15px;position:relative;min-height:100vh}
+body::before{content:"";position:fixed;inset:-40px;z-index:-1;background:url(fondos/salon-rosa.jpg) center/cover;filter:blur(28px) brightness(.32) saturate(1.3)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(255,45,149,.16),transparent 70%),linear-gradient(rgba(18,0,7,.35),rgba(18,0,7,.75))}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em}
+header{background:rgba(18,0,7,.6);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{color:#fff;font-size:28px;display:grid;grid-template-columns:auto auto;align-items:center;column-gap:12px;line-height:1}
+header h1 small{grid-column:2;font-size:10px;font-weight:600;letter-spacing:.32em;color:var(--pink);margin-top:5px}
+header h1 .hball{grid-row:1/3;width:44px;height:auto;filter:drop-shadow(0 0 10px rgba(255,61,139,.5));animation:hsw 6s ease-in-out infinite alternate;transform-origin:50% 0}
+@keyframes hsw{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){header h1 .hball{animation:none}}
+.box{border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+button{font-weight:700}
+button.go{background:var(--lem);color:#1a0010;box-shadow:0 0 18px rgba(216,242,58,.25)}
+button.hot{background:var(--pink);box-shadow:0 0 18px rgba(255,61,139,.35)}
+button:not(.go):not(.hot){border:1px solid var(--line)}
+input[type=text],input[type=search],select,textarea{background:rgba(255,255,255,.94);color:#1a0010}
+.bar{background:rgba(255,255,255,.1)}.bar i{background:linear-gradient(90deg,var(--pink),var(--lem))}
+.mini,.fg{background:rgba(10,0,5,.55);border:1px solid rgba(255,90,160,.18)}
+.mini b{font-weight:700}
+.q li,.res li button{border:1px solid rgba(255,90,160,.18)}
+.q li::before{font-weight:800}
+.q .acts button{background:rgba(10,0,5,.6)}
+#ed{background:rgba(14,0,6,.97)}
+.tap{border:1px solid var(--line)}
+input[type=range],input[type=checkbox],input[type=radio],progress{accent-color:var(--pink)}
+input[type=file]{color:var(--mute);font-size:14px}
+input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px solid var(--line);background:var(--pan2);color:var(--ink);border-radius:999px;padding:8px 16px;margin-right:10px;cursor:pointer}
 </style>
 </head>
 <body>
 <header>
- <h1>Frambu's <span>Karaoke</span></h1>
+ <h1><img src="deco/bola.webp" alt="" class="hball">Frambu's<small>THE KARABINGO DISCO BALL</small></h1>
  <div class="row" style="margin:0">
   <span class="note st ok" id="roomTag" style="margin:0" hidden></span>
   <span class="note" id="scrMsg" style="margin:0">Pantalla de la tele cerrada</span>
@@ -363,11 +392,11 @@ const loadPlaylists=async()=>{try{const out=[];let url='/me/playlists?limit=50';
   while(url&&out.length<200){const j=await api(url);out.push(...(j?.items||[]).filter(Boolean));url=j?.next||''}
   const me=(await api('/me').catch(()=>null))?.id;PL=out.filter(p=>!me||p.owner?.id===me);plRender()}
  catch(e){$('findMsg').textContent=/scope|permission|403|401/i.test(e.message)?'Para ver tus listas, tocá Desconectar y volvé a conectar Spotify en Configuración.':e.message}};
-const isFiesta=p=>/frambu\W{0,2}s?\s*karaoke\s+fiesta/i.test(p.name||'');
+const isFiesta=p=>/frambu\W{0,2}s?\s*(karabingo|karaoke\s+fiesta)/i.test(p.name||'');
 const plRender=()=>{const f=PL.filter(isFiesta);const all=S.allPl||!f.length;const L=all?PL:f;
  $('pl').innerHTML='<option value="">Buscar en todo Spotify</option>'+L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
  $('plAll').checked=all;$('plAllBox').hidden=!f.length;
- $('plMsg').textContent=f.length?(all?`Mostrando tus ${PL.length} listas.`:`Mostrando solo tus fiestas: las listas que empiezan con «Frambu's Karaoke Fiesta».`):'Para que aparezcan solo tus fiestas, poné «Frambu\'s Karaoke Fiesta» al principio del nombre de esas listas.';
+ $('plMsg').textContent=f.length?(all?`Mostrando tus ${PL.length} listas.`:`Mostrando solo tus fiestas: las listas con «Frambu Karabingo» o «Frambu's Karaoke Fiesta» en el nombre.`):'Para que aparezcan solo tus fiestas, poné «Frambu Karabingo» en el nombre de esas listas.';
  if(L.some(p=>p.id===S.pl)){$('pl').value=S.pl;loadTracks()}else if($('pl').value!==S.pl){S.pl='';save()}};
 const loadTracks=async()=>{const id=$('pl').value;S.pl=id;save();tracks=[];pick=null;
  $('findL').textContent=id?'Elegí la canción (o filtrá)':'¿Qué canción?';$('find').placeholder=id?'Filtrar por título o artista':'Título o artista';
