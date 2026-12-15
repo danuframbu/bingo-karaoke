@@ -188,7 +188,10 @@ body:not(.bingo) .b-only{display:none!important}
    <label class="lbl" for="bgPl">Fiesta</label>
    <select id="bgPl"></select>
    <label class="lbl" for="bgDur">Cuánto suena cada tema</label>
-   <select id="bgDur"><option value="20">20 segundos</option><option value="30">30 segundos</option><option value="45">45 segundos</option><option value="60">1 minuto</option><option value="0">Entero</option><option value="-1">Lo paso yo a mano</option></select>
+   <select id="bgDur"><option value="auto">Según cuánto quiero que dure el bingo</option><option value="20">20 segundos</option><option value="30">30 segundos</option><option value="45">45 segundos</option><option value="60">1 minuto</option><option value="0">Entero</option><option value="-1">Lo paso yo a mano</option></select>
+   <div id="bgMinBox"><label class="lbl" for="bgMin">Cuánto quiero que dure el bingo</label>
+   <select id="bgMin"><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="20">20 minutos</option><option value="25">25 minutos</option><option value="30">30 minutos</option><option value="40">40 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option></select></div>
+   <p class="note" id="bgEst" style="color:var(--lem)"></p>
    <label class="lbl" for="bgFrom">Desde dónde</label>
    <select id="bgFrom"><option value="0">Desde el principio</option><option value="0.3">Más adelante (cerca del estribillo)</option></select>
    <div class="row"><button class="go" id="bgGo">Preparar el bingo</button></div>
@@ -423,7 +426,7 @@ const loadPlaylists=async()=>{try{const out=[];let url='/me/playlists?limit=50';
 const isFiesta=p=>/frambu\W{0,2}s?\s*(karabingo|karaoke\s+fiesta)/i.test(p.name||'');
 const plRender=()=>{const f=PL.filter(isFiesta);const all=S.allPl||!f.length;const L=all?PL:f;
  $('pl').innerHTML='<option value="">Buscar en todo Spotify</option>'+L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
- $('plAll').checked=all;$('plAllBox').hidden=!f.length;bgPlRender();
+ $('plAll').checked=all;$('plAllBox').hidden=!f.length;bgPlRender();if(INIT)bgEst();
  $('plMsg').textContent=f.length?(all?`Mostrando tus ${PL.length} listas.`:`Mostrando solo tus fiestas: las listas con «Frambu Karabingo» o «Frambu's Karaoke Fiesta» en el nombre.`):'Para que aparezcan solo tus fiestas, poné «Frambu Karabingo» en el nombre de esas listas.';
  if(L.some(p=>p.id===S.pl)){$('pl').value=S.pl;loadTracks()}else if($('pl').value!==S.pl){S.pl='';save()}};
 const loadTracks=async()=>{const id=$('pl').value;S.pl=id;save();tracks=[];pick=null;
@@ -525,7 +528,7 @@ const voz=(k,force)=>{const a=(S.voz||force)?VOZ[k==='f'?S.vozFin:k]:VOZ.ap;try{
 $('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);
 
 /* ---------- modo bingo ---------- */
-if(!S.modo)S.modo='karaoke';if(S.bgDur===undefined)S.bgDur='30';if(S.bgFrom===undefined)S.bgFrom='0';
+if(!S.modo)S.modo='karaoke';if(S.bgDur===undefined)S.bgDur='auto';if(S.bgMin===undefined)S.bgMin='20';if(S.bgFrom===undefined)S.bgFrom='0';
 const bgPlRender=()=>{const f=PL.filter(isFiesta);const L=f.length?f:PL;
  $('bgPl').innerHTML=L.length?L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''):'<option value="">Conectá Spotify para ver tus fiestas</option>';
  if(L.some(p=>p.id===S.bgPl))$('bgPl').value=S.bgPl};
@@ -533,8 +536,8 @@ const modeShow=()=>{const b=BINGO();document.body.classList.toggle('bingo',b);$(
 const setMode=m=>{if(m===S.modo)return;if(cur)endAll();S.modo=m;save();modeShow();renderQueue();renderNow();pub()};
 $('mK').onclick=()=>setMode('karaoke');$('mB').onclick=()=>setMode('bingo');
 $('bgDur').value=S.bgDur;$('bgFrom').value=S.bgFrom;
-$('bgDur').onchange=e=>{S.bgDur=e.target.value;save()};$('bgFrom').onchange=e=>{S.bgFrom=e.target.value;save()};
-$('bgPl').onchange=e=>{S.bgPl=e.target.value;save()};
+$('bgMin').value=S.bgMin;$('bgDur').onchange=e=>{S.bgDur=e.target.value;save();bgEst()};$('bgMin').onchange=e=>{S.bgMin=e.target.value;save();bgEst()};$('bgFrom').onchange=e=>{S.bgFrom=e.target.value;save()};
+$('bgPl').onchange=e=>{S.bgPl=e.target.value;save();bgEst()};
 $('bgGo').onclick=async()=>{const id=$('bgPl').value;if(!id)return $('bgMsg').textContent='Primero conectá Spotify en Configuración y elegí una fiesta.';
  S.bgPl=id;S.pl=id;$('bgMsg').textContent='Cargando la fiesta…';const T=[];
  try{let url=`/playlists/${id}/items?limit=50`;while(url&&T.length<1000){const j=await api(url);(j?.items||[]).forEach(x=>{const t=trackOf(x?.item||x?.track);if(t)T.push(t)});url=j?.next||''}}
@@ -557,8 +560,17 @@ const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').repla
  try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
  T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
- $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Siguiente tema» arriba para arrancar.`;renderQueue();renderNow();bgCardsShow()};
+ $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Siguiente tema» arriba para arrancar.`;renderQueue();renderNow();bgCardsShow();bgEst()};
 window.__bingoLoad=bingoLoad;
+const GAP=1.5;
+const bgN=()=>{const q=S.queue.length+S.done.filter(x=>x.bingo).length+(cur&&cur.bingo?1:0);if(q)return q;
+ const p=PL.find(x=>x.id===S.bgPl);return p?.tracks?.total||p?.items?.total||45};
+const clipSec=()=>S.bgDur==='auto'?Math.max(10,Math.min(120,Math.round((+S.bgMin||20)*60/(0.91*bgN())-GAP))):+S.bgDur;
+const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),c=clipSec(),el=$('bgEst');
+ if(S.bgDur==='-1'){el.textContent='Vos decidís cuándo pasa cada tema, así que la duración depende de vos.';return}
+ if(c<=0){el.textContent=`${n} temas enteros: el bingo dura bastante (más de una hora con una fiesta completa).`;return}
+ const per=c+GAP,m=x=>Math.max(1,Math.round(x/60));
+ el.textContent=`${n} temas, ${c} segundos cada uno: la primera línea sale cerca del minuto ${m(0.33*n*per)} y el cartón lleno cerca del minuto ${m(0.91*n*per)}.`+(a&&c===10?' (Con tantos temas no llega: 10 segundos es lo mínimo.)':'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
 bgCardsShow();
 $('bRev').onclick=()=>{if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
 
@@ -620,7 +632,7 @@ const follow=async()=>{if(polling||!sp.tok||ed||cur?.mode==='count'||isRemote())
 setInterval(follow,1500);
 
 /* ---------- canto ---------- */
-let cur=null;// {it,mode:'count'|'sing'|'end',eng,L,sync,i,off,endsAt}
+let cur=null,INIT=0;// {it,mode:'count'|'sing'|'end',eng,L,sync,i,off,endsAt}
 const COUNT=5;
 const stopCur=()=>{if(!cur)return;clearTimeout(cur.tm);try{cur.eng?.stop()}catch(e){}};
 const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
@@ -637,11 +649,11 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
  await Promise.all([prep,new Promise(r=>me.tm=setTimeout(r,wait*1000))]);
  if(cur!==me||!me.eng)return;
- let from=0;if(bg){from=(+S.bgFrom||0)*(it.dur||0);const clip=+S.bgDur;if(clip>0)me.clipEnd=from+clip;if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
+ let from=0;if(bg){from=(+S.bgFrom||0)*(it.dur||0);const clip=clipSec();if(clip>0)me.clipEnd=from+clip;if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
  try{me.eng.vol(S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
  if(cur!==me)return;me.mode='sing';renderNow();pub()};
 const finish=()=>{if(!cur||cur.mode!=='sing')return;stopCur();
- if(cur.bingo){cur.mode='end';S.done.push({...cur.it,bingo:true});save();if(S.queue.length&&+S.bgDur>=0)return startNext();cur=null;renderQueue();renderNow();pub();return}
+ if(cur.bingo){cur.mode='end';S.done.push({...cur.it,bingo:true});save();if(S.queue.length&&S.bgDur!=='-1')return startNext();cur=null;renderQueue();renderNow();pub();return}
  cur.mode='end';voz('f');S.done.push(cur.it);save();renderQueue();renderNow();pub()};
 const endAll=()=>{if(!cur)return;stopCur();if(cur.mode==='count')S.queue.unshift(cur.it);cur=null;save();renderQueue();renderNow();pub()};
 $('bNext').onclick=()=>isRemote()?cmd('next'):startNext();
@@ -792,7 +804,7 @@ $('bRoomOff').onclick=()=>{ROOM.es?.close();ROOM.code='';try{localStorage.remove
 $('bCel').onclick=()=>{if(!ROOM.code)$('bRoom').click();$('cfg').open=true;$('roomBox').scrollIntoView({behavior:'smooth',block:'center'})};
 listen();roomRender();setInterval(roomRender,5000);
 
-modeShow();renderQueue();renderNow();ownMsg();findHint();pub();spInit();
+modeShow();renderQueue();renderNow();ownMsg();findHint();pub();INIT=1;bgEst();spInit();
 }
 </script>
 </body>
