@@ -65,6 +65,23 @@ main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 details summary{cursor:pointer;font:800 22px/1.2 "Baloo 2",sans-serif;min-height:44px;display:flex;align-items:center}
 details section{border-top:2px solid var(--pan2);padding-top:12px;margin-top:12px}
 details h4{margin:0 0 4px;font-size:18px}
+
+.fg{background:var(--bg);border-radius:16px;padding:12px;margin-top:12px}
+.fg .hd{display:flex;gap:8px;align-items:center}
+.fg .hd input{flex:1}
+.fth{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px}
+.fth figure{margin:0;background:var(--pan2);border-radius:12px;overflow:hidden;display:grid}
+.fth .im{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}
+.fth .im img,.fth .im video{width:100%;height:100%;object-fit:cover;display:block}
+.fth .im.mag img,.fth .im.mag video{filter:grayscale(1) contrast(1.15) brightness(1.05)}
+.fth .im.mag::after{content:"";position:absolute;inset:0;background:#ff2d95;mix-blend-mode:color}
+.fth figcaption{display:flex;gap:4px;padding:6px;align-items:center;justify-content:space-between;font-size:13px}
+.fth figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fth figcaption button{min-height:32px;padding:2px 10px;font-size:13px;background:var(--bg)}
+.fth figcaption button[aria-pressed=true]{background:var(--pink);color:#fff}
+#vozBtn[aria-pressed=true]{background:var(--pink);color:#fff}
+.fpl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px;align-items:center;margin-top:8px;font-size:15px}
+@media(max-width:560px){.fpl{grid-template-columns:minmax(0,1fr)}}
 code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhere;font-size:14px}
 .st{font-weight:800}
 .st.ok{color:var(--ok)}
@@ -122,6 +139,7 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
     <div><button class="sm" id="oMin" aria-label="Atrasar la letra">−</button><output id="oVal">Letra a tiempo</output><button class="sm" id="oPlus" aria-label="Adelantar la letra">+</button></div>
     <div id="lBox" hidden><button class="sm" id="lPrev">◀ Línea</button><button class="sm" id="lNext">Línea ▶</button></div>
     <div><button class="sm" id="fMin" aria-label="Letra más chica">A−</button><output id="fVal">Letra 100%</output><button class="sm" id="fPlus" aria-label="Letra más grande">A+</button></div>
+    <div><button class="sm" id="vozBtn" aria-pressed="true">Voces: sí</button></div>
     <div><label for="vol">Volumen</label><input type="range" id="vol" min="0" max="100" value="85"></div>
    </div>
    <p class="note" id="offTip" hidden>¿La letra va corrida en esta canción? Corregila para siempre con «Letra» en Ya cantaron.</p>
@@ -172,6 +190,17 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
     <div id="roomQr" style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin-top:10px" hidden></div>
     <p class="note" id="roomLink" hidden></p>
     <div class="row"><button class="go" id="bRoom">Conectar el celu</button><button id="bRoomOff" hidden>Desconectar el celu</button></div>
+   </section>
+   <section>
+    <h4>Voz de la presentadora</h4>
+    <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» de arriba las apagás y quedan solo los aplausos.</p>
+    <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
+    <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button></div>
+   </section>
+   <section id="fBox">
+    <h4>Fondos de la tele</h4>
+    <p class="note" style="margin-top:0">Cambia de fondo con cada canción y todos se tiñen de magenta para que combinen. Podés sumar tus fotos o videos; quedan guardados en esta compu.</p>
+    <div id="fGroups"></div>
    </section>
    <section>
     <h4>Tus letras</h4>
@@ -249,7 +278,8 @@ const ownMsg=()=>{const n=Object.keys(OWN).length;$('ownMsg').textContent=n?`Cor
 /* ---------- pantalla de la tele ---------- */
 const bc=new BroadcastChannel('karaoke-pantalla');
 let lastSeen=0;
-const pub=()=>{const base={type:'state',size:S.size,next:S.queue.slice(0,5).map(x=>x.who)};
+let bgNow=()=>null,bgPick=()=>null;
+const pub=()=>{const base={type:'state',size:S.size,next:S.queue.slice(0,5).map(x=>x.who),bg:bgNow()};
  if(!cur)bc.postMessage({...base,mode:'idle'});
  else bc.postMessage({...base,mode:cur.mode,who:cur.it.who,title:cur.it.title,artist:cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i});
  pubT()};
@@ -269,12 +299,16 @@ const parseLyr=txt=>{const out=[];let sync=false;
 const toLrc=L=>L.map(l=>`[${fmtT(l.t)}]${l.x}`).join('\n');
 const LYC={};// base pública, en memoria por uri
 const baseLyr=async(it,force)=>{if(it.lrc)return it.lrc;if(!force&&LYC[it.uri]!==undefined)return LYC[it.uri];
- let j=null;const art=(it.artist||'').split(',')[0].trim();const tt=it.title.replace(/\s+-\s+.*$/,'').replace(/\s*[\(\[][^)\]]*[\)\]]/g,'').trim();
+ let j=null;let art=(it.artist||'').split(',')[0].trim();
+ // versiones karaoke o instrumentales: buscamos la letra de la canción original
+ const kar=/karaoke|instrumental|backing track|in the style of|originally performed|made famous|sing2|pista/i.test(it.title+' '+it.artist);
+ if(kar){const m=it.title.match(/(?:originally performed by|in the style of|as made famous by|made famous by|popularized by|al estilo de|hecho famoso por)\s+([^()\[\]]+?)\s*(?:[)\]]|$|\s-\s)/i);art=m?m[1].trim():(/karaoke|instrumental|sing2|backing|pista/i.test(art)?'':art)}
+ const tt=it.title.replace(/\s+-\s+.*$/,'').replace(/\s*[\(\[][^)\]]*[\)\]]/g,'').trim();
  const pickBest=a=>{const near=a.filter(z=>!it.dur||Math.abs((z.duration||0)-it.dur)<8);return near.find(z=>z.syncedLyrics)||a.find(z=>z.syncedLyrics)||a.find(z=>z.plainLyrics)||null};
  const srch=async p=>{const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams(p));return r.ok?await r.json():[]};
- try{if(it.dur){const r=await fetch('https://lrclib.net/api/get?'+new URLSearchParams({track_name:it.title,artist_name:art,duration:Math.round(it.dur)}));j=r.ok?await r.json():null}
-  if(!j||!j.syncedLyrics){const b=pickBest(await srch({track_name:tt,artist_name:art}));if(b&&(b.syncedLyrics||!j))j=b}
-  if(!j||!j.syncedLyrics){const b=pickBest(await srch({q:tt+' '+art.split(' ')[0]}));if(b&&(b.syncedLyrics||!j))j=b}}
+ try{if(it.dur&&!kar){const r=await fetch('https://lrclib.net/api/get?'+new URLSearchParams({track_name:it.title,artist_name:art,duration:Math.round(it.dur)}));j=r.ok?await r.json():null}
+  if(!j||!j.syncedLyrics){const b=pickBest(await srch(art?{track_name:tt,artist_name:art}:{track_name:tt}));if(b&&(b.syncedLyrics||!j))j=b}
+  if(!j||!j.syncedLyrics){const b=pickBest(await srch({q:(tt+' '+art.split(' ')[0]).trim()}));if(b&&(b.syncedLyrics||!j))j=b}}
  catch(e){return ''}
  return LYC[it.uri]=j?.syncedLyrics||j?.plainLyrics||''};
 const getLyr=async it=>OWN[it.uri]?.lrc||baseLyr(it);
@@ -360,12 +394,78 @@ const renderRes=()=>{$('res').innerHTML=found.map((x,i)=>`<li><button data-i="${
  $('bAdd').disabled=$('bEdPick').disabled=!pick};
 $('find').oninput=()=>{clearTimeout(doFind.t);doFind.t=setTimeout(doFind,$('pl').value?50:350)};
 $('res').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick=found[+b.dataset.i];renderRes();(!$('who').value.trim()?$('who'):$('bAdd')).focus()};
-const addItem=it=>{const c={...it,id:'k'+(S.seq++)};S.queue.push(c);save();renderQueue();pub();getLyr(c)};
+const addItem=it=>{const c={pl:S.pl,...it,id:'k'+(S.seq++)};S.queue.push(c);save();renderQueue();pub();getLyr(c)};
 $('bAdd').onclick=()=>{if(!pick)return;addItem({...pick,who:$('who').value.trim()||'Sin nombre'});
  $('who').value='';if(!$('pl').value){$('find').value='';found=[]}pick=null;renderRes();$('who').focus()};
 $('bEdPick').onclick=()=>pick&&openEd(pick);
 $('who').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('find').focus()}};
 $('bDemo').onclick=()=>addItem({...DEMO,who:'Ejemplo'});
+
+/* ---------- fondos de la tele ---------- */
+const FB=[// incluidos (karaoke/fondos/)
+ {id:'b:salon',name:'Salón rosa',kind:'image',src:'fondos/salon-rosa.jpg',mag:false},
+ {id:'b:bola-rosa',name:'Bola rosa',kind:'video',src:'fondos/bola-rosa.mp4',mag:true},
+ {id:'b:guirnaldas',name:'Guirnaldas',kind:'video',src:'fondos/guirnaldas.mp4',mag:true},
+ {id:'b:bola-techo',name:'Bola en el techo',kind:'video',src:'fondos/bola-techo.mp4',mag:true},
+ {id:'b:bola-oscura',name:'Bola y estrellas',kind:'video',src:'fondos/bola-oscura.mp4',mag:true},
+ {id:'b:lluvia',name:'Lluvia de brillos',kind:'video',src:'fondos/lluvia-brillos.mp4',mag:true},
+ {id:'b:tunel',name:'Túnel de luces',kind:'video',src:'fondos/tunel-rosa.mp4',mag:true}];
+const FK=K+':fondos';
+const FS={groups:[{id:'g:frambu',name:'Frambu (incluidos)',items:FB.map(b=>b.id)}],mag:{},def:'g:frambu',byPl:{},user:{}};// user: id -> {name,kind}
+try{Object.assign(FS,JSON.parse(localStorage.getItem(FK)||'{}'))}catch(e){}
+{const g=FS.groups.find(x=>x.id==='g:frambu');FS.seen=FS.seen||FB.slice(0,5).map(b=>b.id);if(g)FB.forEach(b=>{if(!FS.seen.includes(b.id)&&!g.items.includes(b.id))g.items.push(b.id)});FS.seen=FB.map(b=>b.id)}
+const fSave=()=>{try{localStorage.setItem(FK,JSON.stringify(FS))}catch(e){}};
+const FDB=()=>new Promise((ok,ko)=>{const r=indexedDB.open('frambu-fondos',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+const fTx=async(mode,fn)=>{const db=await FDB();return new Promise((ok,ko)=>{const t=db.transaction('files',mode);const q=fn(t.objectStore('files'));t.oncomplete=()=>ok(q?.result);t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error)})};
+const fURL={};// id -> objectURL para miniaturas
+const fInfo=id=>{const b=FB.find(x=>x.id===id);if(b)return{...b,mag:FS.mag[id]??b.mag};const u=FS.user[id];return u?{id,name:u.name,kind:u.kind,mag:FS.mag[id]??false}:null};
+const fGroup=id=>FS.groups.find(g=>g.id===id)||FS.groups.find(g=>g.id===FS.def)||FS.groups[0];
+const fMsg=i=>i?{id:i.id,kind:i.kind,src:i.src,mag:true}:null;// todo en magenta, siempre
+const fRot={};let lastBg=null;
+bgPick=it=>{const g=fGroup(FS.byPl[it?.pl||S.pl]||FS.def);const L=(g?.items||[]).map(fInfo).filter(Boolean);if(!L.length)return lastBg=null;
+ const n=fRot[g.id]=((fRot[g.id]??-1)+1)%L.length;return lastBg=fMsg(L[n])};
+bgNow=()=>{if(cur?.bg)return fMsg(fInfo(cur.bg.id))||cur.bg;if(lastBg)return fMsg(fInfo(lastBg.id))||lastBg;const g=fGroup(FS.byPl[S.pl]||FS.def);return fMsg(fInfo(g?.items?.[0]))};
+const fSrc=async i=>{if(i.src)return i.src;if(fURL[i.id])return fURL[i.id];const r=await fTx('readonly',st=>st.get(i.id)).catch(()=>null);return r?fURL[i.id]=URL.createObjectURL(r.blob):''};
+const fOpts=sel=>FS.groups.map(g=>`<option value="${esc(g.id)}"${g.id===sel?' selected':''}>${esc(g.name)}</option>`).join('');
+const fRender=()=>{if(!FS.groups.length)FS.groups.push({id:'g:frambu',name:'Frambu (incluidos)',items:FB.map(b=>b.id)});
+ if(!FS.groups.some(g=>g.id===FS.def))FS.def=FS.groups[0].id;
+ FS.groups=FS.groups.slice(0,1);FS.def=FS.groups[0].id;FS.byPl={};
+ $('fGroups').innerHTML=FS.groups.map(g=>{const miss=FB.filter(b=>!g.items.includes(b.id));return `<div class="fg" data-g="${esc(g.id)}">
+  <div class="fth">${g.items.map(fInfo).filter(Boolean).map(i=>`<figure data-id="${esc(i.id)}"><div class="im mag" data-th="${esc(i.id)}"></div><figcaption><span title="${esc(i.name)}">${i.kind==='video'?'▶ ':''}${esc(i.name)}</span><span><button data-act="rm" aria-label="Sacar ${esc(i.name)} del grupo">✕</button></span></figcaption></figure>`).join('')||'<p class="note">No hay fondos: sumá alguno.</p>'}</div>
+  <div class="row"><label class="sm" style="cursor:pointer"><span class="note" style="margin:0">Agregar fotos o videos:</span> <input type="file" accept="image/*,video/*" multiple data-act="up"></label>
+  ${miss.length?`<select data-act="addb" style="width:auto"><option value="">Volver a sumar un fondo incluido…</option>${miss.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>`:''}</div></div>`}).join('');
+ if($('cfg').open)document.querySelectorAll('#fGroups [data-th]').forEach(async el=>{const i=fInfo(el.dataset.th);const src=await fSrc(i);if(!src)return;
+  const m=document.createElement(i.kind==='video'?'video':'img');m.src=src;m.alt='';if(i.kind==='video'){m.muted=true;m.loop=true;m.playsInline=true;m.preload='metadata';
+   el.onmouseenter=()=>m.play().catch(()=>{});el.onmouseleave=()=>m.pause()}el.appendChild(m)})};
+const fChanged=()=>{fSave();fRender();pub()};
+$('fGroups').onchange=async e=>{const t=e.target,gEl=t.closest('[data-g]');if(!gEl)return;const g=FS.groups.find(x=>x.id===gEl.dataset.g);if(!g)return;
+ if(t.dataset.act==='name'){g.name=t.value.trim()||g.name;return fChanged()}
+ if(t.dataset.act==='addb'&&t.value){g.items.push(t.value);return fChanged()}
+ if(t.dataset.act==='up'){const files=[...t.files];let skip=0,bad=0;
+  for(const f of files){const kind=f.type.startsWith('video')?'video':f.type.startsWith('image')?'image':'';if(!kind){bad++;continue}
+   if(kind==='video'){const v=document.createElement('video');v.preload='metadata';const u=URL.createObjectURL(f);v.src=u;
+    const vert=await new Promise(r=>{v.onloadedmetadata=()=>r(v.videoHeight>v.videoWidth);v.onerror=()=>r(false);setTimeout(()=>r(false),4000)});URL.revokeObjectURL(u);if(vert){skip++;continue}}
+   const id='u:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+   try{await fTx('readwrite',st=>st.put({id,name:f.name,kind,blob:f}))}catch(err){say('No pude guardar '+f.name+': '+err.message);continue}
+   FS.user[id]={name:f.name.replace(/\.[^.]+$/,''),kind};g.items.push(id)}
+  t.value='';fChanged();if(skip||bad)say((skip?`No sumé ${skip} video${skip>1?'s':''} vertical${skip>1?'es':''}: en la tele quedan cortados. `:'')+(bad?`${bad} archivo${bad>1?'s':''} no era foto ni video.`:''))}};
+$('fGroups').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const gEl=b.closest('[data-g]');const g=FS.groups.find(x=>x.id===gEl?.dataset.g);if(!g)return;
+ const id=b.closest('[data-id]')?.dataset.id;
+ if(b.dataset.act==='rm'&&id){g.items=g.items.filter(x=>x!==id);await fClean(id);return fChanged()}
+ if(b.dataset.act==='delg'){if(!confirm(`¿Borrar el grupo «${g.name}»?`))return;FS.groups=FS.groups.filter(x=>x!==g);
+  for(const k in FS.byPl)if(FS.byPl[k]===g.id)delete FS.byPl[k];for(const id of g.items)await fClean(id);fChanged()}};
+const fClean=async id=>{if(!id.startsWith('u:')||FS.groups.some(g=>g.items.includes(id)))return;delete FS.user[id];delete FS.mag[id];
+ if(fURL[id]){URL.revokeObjectURL(fURL[id]);delete fURL[id]}try{await fTx('readwrite',st=>st.delete(id))}catch(e){}};
+fRender();$('cfg').addEventListener('toggle',()=>{if($('cfg').open)fRender()});
+
+/* ---------- voz de la presentadora ---------- */
+const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
+if(!S.vozFin)S.vozFin='rupaul';$('vozFin').value=S.vozFin;$('vozFin').onchange=e=>{S.vozFin=e.target.value;save()};
+if(S.voz===undefined)S.voz=true;
+const vozShow=()=>{$('vozBtn').textContent='Voces: '+(S.voz?'sí':'no');$('vozBtn').setAttribute('aria-pressed',S.voz)};vozShow();
+$('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
+const voz=(k,force)=>{const a=(S.voz||force)?VOZ[k==='f'?S.vozFin:k]:VOZ.ap;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
+$('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);
 
 /* ---------- fila ---------- */
 const renderQueue=()=>{const Q=S.queue;
@@ -412,7 +512,7 @@ const follow=async()=>{if(polling||!sp.tok||ed||cur?.mode==='count'||isRemote())
   fol.pos=j.progress_ms;fol.at=t0;fol.playing=true;
   if(cur){clearTimeout(cur.tm);if(cur.mode==='sing')S.done.push(cur.it)}
   const qi=S.queue.findIndex(x=>x.uri===tr.uri);const it=qi>=0?S.queue.splice(qi,1)[0]:{...tr,id:'k'+(S.seq++),who:''};save();
-  const me=cur={it,mode:'sing',eng:mkFollow(tr),L:[],sync:false,i:0,off:0,userPaused:false,started:true};
+  const me=cur={it,mode:'sing',eng:mkFollow(tr),L:[],sync:false,i:0,off:0,userPaused:false,started:true,bg:bgPick(it)};
   renderQueue();renderNow();pub();
   const p=parseLyr(await getLyr(it));if(cur!==me)return;
   if(!p.L.length)Object.assign(p,{sync:false,L:[{t:null,x:'No encontré la letra de esta canción.'},{t:null,x:'¡A cantar de memoria!'}]});
@@ -430,8 +530,8 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+COUNT*1000,userPaused:false,started:false};
- renderQueue();renderNow();pub();
+ const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+COUNT*1000,userPaused:false,started:false,bg:bgPick(it)};
+ renderQueue();renderNow();pub();voz('a');
  const prep=(async()=>{const p=parseLyr(await getLyr(it));if(cur!==me)return;
   if(!p.L.length)Object.assign(p,{sync:false,L:[{t:null,x:'No encontré la letra de esta canción.'},{t:null,x:'¡A cantar de memoria!'}]});
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
@@ -439,7 +539,7 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
  if(cur!==me||!me.eng)return;
  try{me.eng.vol(S.vol/100);await me.eng.start()}catch(e){say(e.message)}
  if(cur!==me)return;me.mode='sing';renderNow();pub()};
-const finish=()=>{if(!cur||cur.mode!=='sing')return;stopCur();cur.mode='end';S.done.push(cur.it);save();renderQueue();renderNow();pub()};
+const finish=()=>{if(!cur||cur.mode!=='sing')return;stopCur();cur.mode='end';voz('f');S.done.push(cur.it);save();renderQueue();renderNow();pub()};
 const endAll=()=>{if(!cur)return;stopCur();if(cur.mode==='count')S.queue.unshift(cur.it);cur=null;save();renderQueue();renderNow();pub()};
 $('bNext').onclick=()=>isRemote()?cmd('next'):startNext();
 $('bStop').onclick=()=>{if(isRemote()&&!cur)return cmd('stop');if(cur?.mode==='sing')finish();else endAll()};
