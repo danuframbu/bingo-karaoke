@@ -579,9 +579,12 @@ window.__bfFill=bfFill;
 $('bfList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const x=BF[+b.dataset.i];if(!x)return;const i=+b.dataset.i;
  if(b.dataset.a==='pl'){const was=bfOn===i;bfStop();if(!was){if(cur)return $('bfMsg').textContent='Mientras suena un tema no se puede escuchar acá. Terminalo primero.';
    const en=x.t.src==='demo'?mkClock(x.t.dur):(spOn()?mkSp(x.t):null);if(!en){bfRender();return $('bfMsg').textContent='Conectá Spotify para escuchar.'}
-   if(en.kind==='sp')sp.pl.activateElement?.();en.vol(S.vol/100);await en.start(bfVal(x));if(en.kind==='clock')en.seek(bfVal(x));bfEng=en;bfOn=i}}
- else if(b.dataset.a==='au'){delete S.bf[x.t.uri];save()}
- else{S.bf=S.bf||{};S.bf[x.t.uri]=Math.max(0,bfVal(x)+(b.dataset.a==='m'?-5:5));save();if(bfOn===i&&bfEng){bfEng.seek?bfEng.seek(S.bf[x.t.uri]):0}}
+   if(x.auto==null){$('bfMsg').textContent='Buscando el estribillo de este tema…';try{x.auto=await bfAuto(x.t)}catch(e){x.auto=Math.round((x.t.dur||0)*0.3)}}
+   bfEng=en;bfOn=i;bfRender();
+   try{if(en.kind==='sp')sp.pl.activateElement?.();en.vol(S.vol/100);await en.start(bfVal(x));if(en.kind==='clock')en.seek(bfVal(x));$('bfMsg').textContent=`Sonando «${x.t.title}» desde ${mmss(bfVal(x))}.`}
+   catch(e){bfStop();$('bfMsg').textContent='No pude ponerlo a sonar: '+e.message}}}
+ else if(b.dataset.a==='au'){delete S.bf[x.t.uri];save();$('bfMsg').textContent=`«${x.t.title}» vuelve al arranque automático (${mmss(x.auto)}).`}
+ else{if(x.auto==null)return;S.bf=S.bf||{};S.bf[x.t.uri]=Math.max(0,bfVal(x)+(b.dataset.a==='m'?-5:5));save();$('bfMsg').textContent=`Guardado ✓ «${x.t.title}» arranca en ${mmss(S.bf[x.t.uri])}.`;if(bfOn===i&&bfEng){bfEng.seek?bfEng.seek(S.bf[x.t.uri]):0}}
  bfRender()};
 $('bgGo').onclick=async()=>{bfStop();const id=$('bgPl').value;if(!id)return $('bgMsg').textContent='Primero conectá Spotify en Configuración y elegí una fiesta.';
  S.bgPl=id;S.pl=id;$('bgMsg').textContent='Cargando la fiesta…';const T=[];
@@ -681,7 +684,7 @@ const mkFollow=it=>({kind:'follow',dur:it.dur,start(){},now:()=>(fol.pos+(fol.pl
  seek(t){fol.pos=t*1000;fol.at=performance.now();api('/me/player/seek?position_ms='+Math.round(t*1000),{method:'PUT'}).catch(()=>{})},
  vol(v){api('/me/player/volume?volume_percent='+Math.round(v*100),{method:'PUT'}).catch(()=>{})},stop(){}});
 let polling=false;
-const follow=async()=>{if(polling||!sp.tok||ed||cur?.mode==='count'||isRemote())return;polling=true;
+const follow=async()=>{if(polling||!sp.tok||ed||bfEng||cur?.mode==='count'||isRemote())return;polling=true;
  try{const j=await api('/me/player/currently-playing');const t0=performance.now();const tr=trackOf(j?.item);
   if(!tr||!j)return;
   if(cur&&cur.it.uri===tr.uri){if(!cur.it.artist&&tr.artist){Object.assign(cur.it,{title:tr.title,artist:tr.artist,dur:tr.dur,img:tr.img});save();renderNow();pub()}if(cur.eng?.kind==='follow'){fol.pos=j.progress_ms;fol.at=t0;fol.playing=j.is_playing;cur.userPaused=!j.is_playing;renderNow()}return}
