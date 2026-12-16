@@ -175,7 +175,7 @@ body:not(.bingo) .b-only{display:none!important}
     <button id="bRestart" disabled>Desde el principio</button>
     <button id="bStop" disabled>Terminar</button>
     <button class="hot b-only" id="bRev" disabled>Mostrar el tema</button>
-    <button class="b-only" id="bKeep" disabled title="Si lo están cantando mucho, le suma 30 segundos (podés tocarlo varias veces)">+30 s</button>
+    <button class="b-only" id="bKeep" disabled title="Si lo están cantando mucho, le suma 15 segundos (podés tocarlo varias veces)">+15 s</button>
    </div>
    <div class="ctl">
     <div><button class="sm" id="oMin" aria-label="Atrasar la letra">−</button><output id="oVal">Letra a tiempo</output><button class="sm" id="oPlus" aria-label="Adelantar la letra">+</button></div>
@@ -642,10 +642,10 @@ const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),
  el.textContent=`${n} temas, ${c} segundos cada uno: la primera línea sale cerca del minuto ${m(0.33*n*per)} y el cartón lleno cerca del minuto ${m(0.91*n*per)}.`+(a&&c===10?' (Con tantos temas no llega: 10 segundos es lo mínimo.)':'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
 bgCardsShow();
 $('bRev').onclick=()=>{if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
-// «+30 s»: si lo están cantando mucho, le suma medio minuto (se puede tocar varias veces)
+// «+15 s»: si lo están cantando mucho, le suma 15 segundos (se puede tocar varias veces)
 $('bKeep').onclick=()=>{const c=cur;if(!c?.bingo||c.mode!=='sing'||!c.eng)return;
  if(!c.clipEnd)return;
- c.clipEnd+=30;renderNow();pub();pubT()};
+ c.clipEnd+=15;renderNow();pub();pubT()};
 
 /* ---------- fila ---------- */
 let OPEN='';
