@@ -87,7 +87,7 @@ const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.im
  const key='frambu-carton:'+hash(q.get('d'));
  const N=+q.get('print')||0;
  if(N){// hoja para imprimir: 4 cartones por página
-  const base=Math.floor(Math.random()*1e9);let html='';
+  const base=q.get('b')!=null?+q.get('b'):Math.floor(Math.random()*1e9);let html='';
   for(let p=0;p<Math.ceil(N/4);p++){html+='<div class="sheet">';
    for(let k=0;k<4;k++){const i=p*4+k;if(i>=N){html+='<div></div>';continue}
     const C=cellsOf(D,base+i*7919);
