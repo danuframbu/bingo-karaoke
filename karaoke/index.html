@@ -552,7 +552,7 @@ fRender();$('cfg').addEventListener('toggle',()=>{if($('cfg').open)fRender()});
 /* ---------- voz de la presentadora ---------- */
 const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3'),sashay:new Audio('voces/final-sashay.mp3'),hit:new Audio('voces/bingo-hit.mp3'),next:new Audio('voces/bingo-next.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
 if(!S.vozFin)S.vozFin='rupaul';$('vozFin').value=S.vozFin;$('vozFin').onchange=e=>{S.vozFin=e.target.value;save()};
-if(!S.vozBgV4){S.vozBg='latido';S.vozBgV4=1}$('vozBg').value=S.vozBg;$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();bgSnd(true)};
+if(!S.vozBgV4){S.vozBg='latido';S.vozBgV4=1}$('vozBg').value=S.vozBg;const vozT3Show=()=>$('vozT3').hidden=S.vozBg==='no';vozT3Show();$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();vozT3Show();bgSnd(true)};
 if(S.voz===undefined)S.voz=true;
 const vozShow=()=>{$('vozBtn').textContent='Voces: '+(S.voz?'sí':'no');$('vozBtn').setAttribute('aria-pressed',S.voz)};vozShow();
 $('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
