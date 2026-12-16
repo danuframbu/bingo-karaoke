@@ -89,8 +89,9 @@ details h4{margin:0 0 4px;font-size:18px}
 code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhere;font-size:14px}
 .st{font-weight:800}
 .st.ok{color:var(--ok)}
-.remote .ctl,.remote #bPause,.remote #bRestart,.remote #scrMsg,.remote .bar,.remote .time,.remote #offTip{display:none!important}
+.remote .ctl,.remote #bRestart,.remote #scrMsg,.remote .bar,.remote #offTip{display:none!important}
 .remote #now{order:2}
+body.remote.bingo #now{order:-1}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 /* editor */
 #ed{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;display:none}
@@ -149,6 +150,10 @@ body:not(.bingo) .b-only{display:none!important}
 #actBar{position:sticky;top:0;z-index:50;background:var(--lem,#d8f23a);color:#1a0010;font-weight:700;text-align:center;padding:12px 16px;cursor:pointer}
 #actBar small{font-weight:500;opacity:.8}
 #bgQr svg,#roomQr svg{display:block;width:min(240px,70vw);height:auto}
+#bgWin{margin-top:12px;border:2px solid var(--lem);border-radius:16px;padding:12px 14px;background:rgba(216,242,58,.08)}
+#bgWin b{font:800 26px/1.1 Poppins,sans-serif;color:var(--lem)}
+#bgWin p{margin:6px 0 0;color:var(--ink)}
+#bgWin .miss{color:var(--mute);font-size:13px}
 .hidden-t{letter-spacing:.2em;color:var(--mute)}
 </style>
 </head>
@@ -181,7 +186,8 @@ body:not(.bingo) .b-only{display:none!important}
     <button class="hot b-only" id="bRev" disabled>Mostrar el tema</button>
     <button class="b-only" id="bKeep" disabled title="Si lo están cantando mucho, le suma 15 segundos (podés tocarlo varias veces)">+15 s</button>
    </div>
-   <div class="row b-only" style="margin-top:6px"><button class="sm" id="bEndBg" disabled title="Corta la música y da por terminado el bingo. Para jugar otro, tocá «Preparar el bingo».">Terminar el bingo</button></div>
+   <div id="bgWin" class="b-only" hidden><b id="bwT">¡BINGO!</b><p id="bwM"></p><div id="bwChk" class="row" style="align-items:center" hidden><label for="bwNum">Cartón de papel N.º</label><input id="bwNum" type="number" min="1" inputmode="numeric" style="width:90px"><button class="sm" id="bwGo">Revisar</button></div><p id="bwRes"></p><div class="row"><button class="go" id="bwCont">Seguir jugando</button><button id="bwEnd">Terminar el bingo</button></div></div>
+   <div class="row b-only" id="bgRow2" style="margin-top:6px"><button class="sm" id="bHay" disabled title="Para los cartones de papel: si alguien grita BINGO, tocalo. Pausa el tema y lo festeja en la tele.">¡Hay bingo!</button><button class="sm" id="bEndBg" disabled title="Corta la música y da por terminado el bingo. Para jugar otro, tocá «Preparar el bingo».">Terminar el bingo</button></div>
    <div class="ctl">
     <div><button class="sm" id="oMin" aria-label="Atrasar la letra">−</button><output id="oVal">Letra a tiempo</output><button class="sm" id="oPlus" aria-label="Adelantar la letra">+</button></div>
     <div id="lBox" hidden><button class="sm" id="lPrev">◀ Línea</button><button class="sm" id="lNext">Línea ▶</button></div>
@@ -269,7 +275,7 @@ body:not(.bingo) .b-only{display:none!important}
    </section>
    <section>
     <h4>Voz de la presentadora</h4>
-    <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» de arriba las apagás y quedan solo los aplausos.</p>
+    <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» las apagás y quedan solo los aplausos.</p>
     <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
     <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="latido">Latido suave (mientras carga)</option><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
     <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button><button class="sm" id="vozT3">Escuchar el del bingo</button></div>
@@ -358,7 +364,7 @@ const bc=new BroadcastChannel('karaoke-pantalla');
 let lastSeen=0;
 let bgNow=()=>null,bgPick=()=>null;
 const BINGO=()=>S.modo==='bingo';
-const pub=()=>{const base={type:'state',size:S.size,next:BINGO()?[]:S.queue.slice(0,5).map(x=>x.who),bg:bgNow(),bingo:BINGO(),qr:BINGO()&&S.qrTv!==false?QRSVG:'',over:BINGO()&&!cur&&!S.queue.length&&S.done.some(x=>x.bingo)};
+const pub=()=>{const base={type:'state',size:S.size,next:BINGO()?[]:S.queue.slice(0,5).map(x=>x.who),bg:bgNow(),bingo:BINGO(),qr:BINGO()&&S.qrTv!==false?QRSVG:'',over:BINGO()&&!cur&&!S.queue.length&&S.done.some(x=>x.bingo),win:BINGO()?S.win||null:null};
  if(!cur)bc.postMessage({...base,mode:'idle'});
  else bc.postMessage({...base,mode:cur.mode,who:cur.bingo?'':cur.it.who,title:cur.bingo&&!cur.reveal?'':cur.it.title,artist:cur.bingo&&!cur.reveal?'':cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i,n:cur.n,cF:cur.clipFrom,cE:cur.clipEnd});
  pubT()};
@@ -616,12 +622,12 @@ const bgCardsShow=async()=>{if(!S.bgD){$('bgCards').hidden=true;QRSVG='';return}
  pub()};
 $('bgQrTv').onchange=e=>{S.qrTv=e.target.checked;save();pub()};
 if(!S.qrTvV2){S.qrTv=false;S.qrTvV2=1;save()}
-$('bgPrint').onclick=()=>{if(!S.bgD)return;const n=Math.max(1,Math.min(400,+$('bgN').value||20));window.open(cartonBase()+S.bgD+'&print='+n,'_blank')};
+$('bgPrint').onclick=()=>{if(!S.bgD)return;const n=Math.max(1,Math.min(400,+$('bgN').value||20));if(S.bgB==null){S.bgB=Math.floor(Math.random()*1e9);save()}window.open(cartonBase()+S.bgD+'&print='+n+'&b='+S.bgB,'_blank')};
 const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').replace(/^.*?(karabingo|fiesta)\s*/i,'').trim();
- S.bgV=Date.now();try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
+ S.bgV=Date.now();S.bgList=T.map(t=>t.uri);S.bgWins=[];S.win=null;S.bgB=Math.floor(Math.random()*1e9);try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
  T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
- $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo» arriba.`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
+ $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo».`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
 window.__bingoLoad=bingoLoad;
 const GAP=1.5;
 // Dónde arranca cada tema en el bingo: busca el estribillo con la letra sincronizada (las líneas que más se repiten)
@@ -650,7 +656,41 @@ const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),
  const per=c+GAP,m=x=>Math.max(1,Math.round(x/60));
  el.textContent=`${n} temas, ${c} segundos cada uno: la primera línea sale cerca del minuto ${m(0.33*n*per)} y el cartón lleno cerca del minuto ${m(0.91*n*per)}.`+(a&&c===10?' (Con tantos temas no llega: 10 segundos es lo mínimo.)':'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
 /* «Terminar el bingo»: pide un segundo toque para confirmar (sin ventanitas), corta la música y vacía los temas que faltaban */
-const endBingo=()=>{if(cur){stopCur();if(cur.mode==='sing')S.done.push({...cur.it,bingo:true});cur=null}S.queue=[];save();renderQueue();renderNow();pub()};
+const endBingo=()=>{S.win=null;if(cur){stopCur();if(cur.mode==='sing')S.done.push({...cur.it,bingo:true});cur=null}S.queue=[];save();renderQueue();renderNow();pub()};
+/* ---------- ¡BINGO! desde el cartón del celu (por ntfy) o a mano (cartones de papel) ---------- */
+const fnv=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const played=()=>{const p=new Set(S.done.filter(x=>x.bingo).map(x=>x.uri));if(cur&&cur.bingo&&cur.mode!=='count')p.add(cur.it.uri);return p};
+const winPause=()=>{if(cur?.mode==='sing'&&!cur.userPaused){$('bPause').onclick();S.win.paused=1}};
+const onClaim=d=>{if(!d||d.t!=='bingo'||!BINGO()||isRemote())return;const name=String(d.name||'').slice(0,24);
+ if(S.win&&S.win.name===name)return;// ya está en pantalla
+ const P=played(),L=S.bgList||[],m=(d.m||[]).map(i=>L[i]).filter(Boolean),miss=m.filter(u=>!P.has(u));
+ const title=u=>{const x=[...S.done,...S.queue,...(cur?[cur.it]:[])].find(y=>y.uri===u);return x?x.title:'?'};
+ const ok=!!L.length&&m.length>=(d.need||24)&&!miss.length;
+ S.bgWins=S.bgWins||[];if(ok)S.bgWins.push({name,at:Date.now()});
+ S.win={name,ok,k:ok?S.bgWins.length:0,miss:miss.map(title),short:Math.max(0,(d.need||24)-m.length)};winPause();save();
+ try{VOZ.ap.currentTime=0;VOZ.ap.volume=Math.max(.4,S.vol/100);VOZ.ap.play().catch(()=>{})}catch(e){}
+ renderNow();pub()};
+let bgES=null,bgTopic='';
+const bgListen=()=>{const t=BINGO()&&S.bgD&&!isRemote()?'frambu-bingo-'+fnv(S.bgD):'';if(t===bgTopic)return;bgTopic=t;bgES?.close();bgES=null;if(!t)return;
+ bgES=new EventSource(`https://ntfy.sh/${t}/sse`);bgES.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event&&m.event!=='message')return;onClaim(JSON.parse(m.message||'null'))}catch(err){}}};
+setInterval(bgListen,3000);
+/* revisar un cartón impreso por su número: se arma igual que en carton.html (misma semilla) */
+const rngS=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pickS=(n,seed)=>{const r=rngS(seed);const a=[...Array(n).keys()];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,Math.min(24,n))};
+const chkPaper=()=>{const k=Math.floor(+$('bwNum').value);if(isRemote()){if(k)cmd('chk:'+k);$('bwRes').textContent='Revisando…';return}const L=S.bgList||[];if(!k||S.bgB==null||!L.length){const m=!k?'Poné el número que figura en el cartón, al lado del nombre de la fiesta.':'No tengo los datos de esos cartones. Volvé a tocar «Preparar el bingo» e imprimilos de nuevo.';$('bwRes').textContent=m;if(S.win){S.win.res=esc(m);renderNow()}return}
+ const P=played(),U=pickS(L.length,S.bgB+(k-1)*7919).map(i=>L[i]),miss=U.filter(u=>!P.has(u));
+ const title=u=>{const x=[...S.done,...S.queue,...(cur?[cur.it]:[])].find(y=>y.uri===u);return x?x.title:'?'};
+ const res=miss.length?`✗ No da: a ese cartón le faltan ${miss.length} ${miss.length===1?'tema que todavía no salió':'temas que todavía no salieron'}${miss.length<=4?`:<br><span class="miss">${miss.map(u=>esc(title(u))).join(' · ')}</span>`:'.'}`:`✓ ¡Da! Todos los temas del cartón N.º ${k} ya salieron.`;$('bwRes').innerHTML=res;if(S.win){S.win.res=res;save();renderNow()}
+ if(!miss.length&&S.win){S.bgWins=S.bgWins||[];S.bgWins.push({name:'N.º '+k,at:Date.now()});S.win.ok=1;S.win.k=S.bgWins.length;save();pub()}};
+$('bwGo').onclick=chkPaper;$('bwNum').onkeydown=e=>{if(e.key==='Enter')chkPaper()};
+const winClose=()=>{const w=S.win;S.win=null;save();if(w?.paused&&cur?.userPaused)$('bPause').onclick();renderNow();pub()};
+const renderWin=()=>{const w=isRemote()?RN?.win:S.win;$('bgWin').hidden=!w;$('bgRow2').style.visibility=w?'hidden':'';$('bwChk').hidden=!w?.manual;if(!w){$('bwRes').textContent='';$('bwNum').value=''}else if(w.res)$('bwRes').innerHTML=w.res;$('bHay').disabled=!!w||!(isRemote()?RN?.mode:cur);if(!w)return;
+ $('bwT').textContent=w.manual?'¡Hay bingo!':`¡BINGO de ${w.name}!`;
+ $('bwM').innerHTML=w.manual?'La música quedó en pausa. Pedile el cartón y poné su número para revisarlo.':w.ok?`✓ Verificado: todos los temas que marcó ya salieron.${w.k>1?` Es el ${w.k}.º bingo.`:''} La música quedó en pausa.`:
+  `✗ Ojo, no da: ${w.short?`le faltan marcar ${w.short} temas. `:''}${w.miss?.length?`Marcó temas que todavía no salieron:<br><span class="miss">${w.miss.map(esc).join(' · ')}</span>`:''}`};
+$('bwCont').onclick=()=>isRemote()?cmd('bgcont'):winClose();
+$('bwEnd').onclick=()=>{if(isRemote())return cmd('endbingo');S.win=null;endBingo()};
+$('bHay').onclick=()=>{if(isRemote())return cmd('hay');if(!cur||S.win)return;S.win={name:'',manual:1};winPause();save();try{VOZ.ap.currentTime=0;VOZ.ap.play().catch(()=>{})}catch(e){}renderNow();pub()};
 $('bEndBg').onclick=()=>{const b=$('bEndBg');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro? Tocá otra vez para terminar';b.classList.add('hot');clearTimeout(b._t);b._t=setTimeout(()=>{delete b.dataset.sure;b.textContent='Terminar el bingo';b.classList.remove('hot')},4000);return}
  clearTimeout(b._t);delete b.dataset.sure;b.textContent='Terminar el bingo';b.classList.remove('hot');if(isRemote()&&!cur)return cmd('endbingo');endBingo()};
 $('bRev').onclick=()=>{if(isRemote()&&!cur)return cmd('rev');if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
@@ -780,7 +820,7 @@ addEventListener('keydown',e=>{if(ed||e.target.closest('input,select,textarea')|
 
 const renderLine=()=>{if(!cur||cur.mode!=='sing')return;const c=cur.L[cur.i],n=cur.L[cur.i+1];
  $('nLine').innerHTML=`<b>${esc(c?.x||(cur.i<0?'♪ Intro…':'♪'))}</b><span>${esc(n?.x||'')}</span>`};
-const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='sing';$('bEndBg').disabled=!(c||S.queue.length||(isRemote()&&RN?.mode));
+const renderNow=()=>{try{pubNow()}catch(e){}try{renderWin()}catch(e){}const c=cur;const sing=c?.mode==='sing';$('bEndBg').disabled=!(c||S.queue.length||(isRemote()&&RN?.mode));
  ['bPause','bRestart'].forEach(id=>$(id).disabled=!sing);$('bStop').disabled=!c;
  $('bStop').textContent=c?.mode==='end'?'Cerrar':c?.mode==='count'?'Cancelar':'Terminar';
  $('bPause').textContent=sing&&c.userPaused?'Seguir':'Pausa';
@@ -793,8 +833,8 @@ const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='si
   $('bRev').disabled=!(RN.bingo&&sg);$('bRev').textContent=RN.reveal?'Ocultar el tema':'Mostrar el tema';$('bKeep').disabled=!(RN.bingo&&sg&&RN.left!=null);
   $('bNext').textContent=BINGO()?'Siguiente tema':'Que cante el siguiente';return}
  if(!c&&BINGO()){$('bRev').disabled=true;$('bKeep').disabled=true;$('nState').textContent='Bingo';$('nWho').textContent=S.queue.length?`Quedan ${S.queue.length} temas`:'Bingo musical';
-  const ini=!S.done.some(x=>x.bingo);$('nSong').textContent=S.queue.length?(ini?'Cuando todos tengan su cartón, tocá «Empezar el bingo».':'Tocá «Siguiente tema» para seguir.'):'Elegí la fiesta abajo y tocá «Preparar el bingo».';$('bNext').textContent=ini?'Empezar el bingo':'Siguiente tema';
-  $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
+  const ini=!S.done.some(x=>x.bingo);$('nSong').textContent=S.queue.length?(ini?'Cuando todos tengan su cartón, tocá «Empezar el bingo».':'Tocá «Siguiente tema» para seguir.'):'Elegí la fiesta en «Bingo musical» y tocá «Preparar el bingo».';$('bNext').textContent=ini?'Empezar el bingo':'Siguiente tema';
+  $('nBar').style.width='0';$('nT').textContent=$('nD').textContent=isRemote()?'':'0:00';say(isRemote()?'Desde acá manejás el bingo; la música suena en la compu y la letra se ve en la tele.':'La letra aparece acá y en la tele.');return}
  if(!c){$('bRev').disabled=true;$('nState').textContent='Nadie cantando';const q=S.queue[0];$('nWho').textContent=q?`Sigue: ${q.who}`:'¡Anotá a la primera persona!';
   $('nSong').textContent=q?`${q.title} · ${q.artist}`:'Cuando haya gente en la fila, tocá «Que cante el siguiente».';
   $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
@@ -904,21 +944,22 @@ const isRemote=()=>!!ROOM.code&&/Android|iPhone|iPad|Mobile/i.test(navigator.use
 const topic=()=>'frambu-karaoke-'+ROOM.code;
 const pack=async o=>{const cs=new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('deflate-raw'));const b=new Uint8Array(await new Response(cs).arrayBuffer());let t='';b.forEach(x=>t+=String.fromCharCode(x));return 'fk1:'+btoa(t)};
 const unpack=async str=>{if(!str.startsWith('fk1:'))return null;const b=Uint8Array.from(atob(str.slice(4)),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text())};
-const send=async o=>{if(!ROOM.code)return;try{await fetch('https://ntfy.sh/'+topic(),{method:'POST',body:await pack({...o,v:Date.now(),from:DEV})})}catch(e){}};
+/* si ntfy está ocupado (429) o falla la red, reintenta un par de veces */
+const send=async o=>{if(!ROOM.code)return;const body=await pack({...o,v:Date.now(),from:DEV});for(let k=0;k<4;k++){try{const r=await fetch('https://ntfy.sh/'+topic(),{method:'POST',body});if(r.ok)return true}catch(e){}await new Promise(r=>setTimeout(r,1500*(k+1)))}return false};
 const slim=x=>({id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
-const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:S.done.slice(-10).map(slim),bgD:S.bgD||'',bgV:S.bgV||0})};
+const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:S.done.slice(-10).map(slim),bgD:S.bgD||'',bgV:S.bgV||0,bgL:S.bgList||[],bgB:S.bgB??null})};
 const syncQ=()=>{if(!ROOM.code||applying)return;clearTimeout(syncQ.t);syncQ.t=setTimeout(sendQ,250)};
 let lastNow='';
 const pubNow=()=>{if(!ROOM.code||isRemote())return;const c=cur,wl=c?.clipEnd&&c.w0?c.clipEnd-(c.clipFrom||0)+1.5-(performance.now()-c.w0-(c.wp||0))/1000:null;
- const n=c?{mode:c.mode,who:c.it.who,title:c.it.title,artist:c.it.artist,bingo:!!c.bingo,n:c.n,reveal:!!c.reveal,paused:!!c.userPaused,end:wl!=null&&!c.userPaused?Math.round(Date.now()+wl*1000):null,left:wl!=null?Math.round(wl):null,act:audioOk()}:{act:audioOk()};const k=JSON.stringify(n);if(k===lastNow)return;lastNow=k;send({t:'now',now:n})};
-const cmd=async c=>{if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd',c});$('nState').textContent='Enviado a la compu…'};
+ const n=c?{mode:c.mode,who:c.it.who,title:c.it.title,artist:c.it.artist,bingo:!!c.bingo,n:c.n,reveal:!!c.reveal,paused:!!c.userPaused,end:wl!=null&&!c.userPaused?Math.round(Date.now()+wl*1000):null,left:wl!=null?Math.round(wl):null,act:audioOk(),win:S.win||null}:{act:audioOk(),win:S.win||null};const k=JSON.stringify({...n,left:null,end:n.end?Math.round(n.end/4000):null});if(k===lastNow)return;lastNow=k;send({t:'now',now:n})};
+const cmd=async c=>{if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd',c});$('nState').textContent='Enviado a la compu…';clearTimeout(cmd.t);cmd.t=setTimeout(()=>say('La compu no respondió. Fijate que la página de la compu esté abierta, con Spotify conectado, y tocala una vez.'),8000)};
 const onMsg=async d=>{if(!d||d.from===DEV)return;
- if(d.t==='q'&&d.v>ROOM.ver){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)&&d.bgD!==S.bgD){S.bgD=d.bgD;S.bgV=d.bgV;bgCardsShow()}save();applying=false;renderQueue();renderNow();pub()}
- else if(d.t==='now'){RN=d.now;if(isRemote())renderNow()}
- else if(d.t==='cmd'&&d.v>T0&&!isRemote()&&spOn()){if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}else if(d.c==='rev')$('bRev').onclick();else if(d.c==='keep')$('bKeep').onclick();else if(d.c==='pause')$('bPause').onclick();else if(d.c==='endbingo')endBingo()}};
+ if(d.t==='q'&&d.v>ROOM.ver){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)){S.bgD=d.bgD;S.bgV=d.bgV;S.bgList=d.bgL||[];S.bgB=d.bgB;bgCardsShow()}else if(d.bgV===S.bgV&&d.bgB!=null&&S.bgB==null)S.bgB=d.bgBsave();applying=false;renderQueue();renderNow();pub()}
+ else if(d.t==='now'){RN=d.now;clearTimeout(cmd.t);if(isRemote())renderNow()}
+ else if(d.t==='cmd'&&d.v>T0&&!isRemote()&&spOn()){if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}else if(d.c==='rev')$('bRev').onclick();else if(d.c==='keep')$('bKeep').onclick();else if(d.c==='pause')$('bPause').onclick();else if(d.c==='endbingo')endBingo();else if(d.c==='bgcont')winClose();else if(d.c==='hay')$('bHay').onclick();else if(/^chk:\d+$/.test(d.c)){$('bwNum').value=d.c.slice(4);chkPaper()}}};
 const listen=()=>{ROOM.es?.close();if(!ROOM.code)return;
  const es=ROOM.es=new EventSource(`https://ntfy.sh/${topic()}/sse?since=12h`);
- es.onmessage=async e=>{try{const m=JSON.parse(e.data);if(m.event&&m.event!=='message')return;onMsg(await unpack(m.message||''))}catch(err){}}};
+ es.onmessage=async e=>{try{const m=JSON.parse(e.data);if(m.event&&m.event!=='message')return;let txt=m.message||'';if(m.attachment?.url&&!txt.startsWith('fk1:'))txt=await (await fetch(m.attachment.url)).text();onMsg(await unpack(txt))}catch(err){}}};
 const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='lib/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
 const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
  $('roomTag').textContent=isRemote()?'Control remoto conectado':'Celu conectado';
