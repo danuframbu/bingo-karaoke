@@ -419,7 +419,10 @@ const spInit=async()=>{const qs=new URLSearchParams(location.search);
  window.onSpotifyWebPlaybackSDKReady=()=>{const pl=new Spotify.Player({name:APP,getOAuthToken:cb=>spTok().then(cb).catch(()=>spStatus('Se venció la conexión: tocá Desconectar y volvé a conectar.')),volume:S.vol/100});
   pl.addListener('ready',({device_id})=>{sp.dev=device_id;sp.pl=pl;spRender()});
   pl.addListener('not_ready',()=>{sp.dev=null;spStatus('El reproductor se desconectó. Recargá la página.')});
-  pl.addListener('player_state_changed',x=>{if(!x)return;sp.pos=x.position;sp.at=performance.now();sp.paused=x.paused;
+  pl.addListener('player_state_changed',x=>{if(!x)return;
+   // Spotify a veces manda primero el estado del tema anterior (otra posición, pausado): si no es el tema que pedimos, lo ignoramos
+   const tr=x.track_window?.current_track,want=sp.want;if(want&&tr&&tr.uri!==want&&tr.linked_from?.uri!==want)return;
+   sp.pos=x.position;sp.at=performance.now();sp.paused=x.paused;
    if(cur&&cur.eng?.kind==='sp'&&cur.mode==='sing'){if(x.position>0)cur.started=true;
     if(cur.started&&x.paused&&x.position===0&&!cur.userPaused)finish();else pubT()}});
   ['initialization_error','authentication_error','account_error','playback_error'].forEach(ev=>pl.addListener(ev,({message})=>spStatus(ev==='account_error'?'Hace falta Spotify Premium.':ev==='initialization_error'?'Este navegador no puede reproducir Spotify. Probá con Chrome en la compu.':ev==='authentication_error'?'Se venció la conexión: tocá Desconectar y volvé a conectar.':'Spotify: '+message)));
@@ -608,7 +611,7 @@ const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').repla
  try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
  T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
- $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Siguiente tema» arriba para arrancar.`;renderQueue();renderNow();bgCardsShow();bgEst()};
+ $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Siguiente tema» arriba para arrancar.`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
 window.__bingoLoad=bingoLoad;
 const GAP=1.5;
 // Dónde arranca cada tema en el bingo: busca el estribillo con la letra sincronizada (las líneas que más se repiten)
@@ -670,7 +673,7 @@ $('bQClear').onclick=()=>{if(!S.queue.length||!confirm(`¿Sacar a las ${S.queue.
 /* ---------- motores ---------- */
 const mkClock=dur=>{let acc=0,t0=0,p=true;return{kind:'clock',dur,start(){t0=performance.now();p=false},now:()=>p?acc:acc+(performance.now()-t0)/1000,paused:()=>p,
  pause(){if(!p){acc+=(performance.now()-t0)/1000;p=true}},resume(){if(p){t0=performance.now();p=false}},seek(t){acc=Math.max(0,t);t0=performance.now()},vol(){},stop(){p=true}}};
-const mkSp=it=>({kind:'sp',dur:it.dur,async start(from=0){sp.pos=Math.round(from*1000);sp.at=performance.now();sp.paused=true;
+const mkSp=it=>({kind:'sp',dur:it.dur,async start(from=0){sp.want=it.uri;sp.pos=Math.round(from*1000);sp.at=performance.now();sp.paused=true;
   await api('/me/player/play?device_id='+sp.dev,{method:'PUT',body:JSON.stringify({uris:[it.uri],position_ms:Math.round(from*1000)})})},
  now:()=>(sp.pos+(sp.paused?0:performance.now()-sp.at))/1000,paused:()=>sp.paused,
  pause(){sp.pl.pause().catch(()=>{})},resume(){sp.pl.resume().catch(()=>{})},seek(t){sp.pl.seek(Math.round(Math.max(0,t)*1000)).catch(()=>{})},
@@ -705,13 +708,17 @@ setInterval(follow,1500);
 let cur=null,INIT=0;// {it,mode:'count'|'sing'|'end',eng,L,sync,i,off,endsAt}
 const COUNT=5;
 const stopCur=()=>{if(!cur)return;clearTimeout(cur.tm);try{cur.eng?.stop()}catch(e){}};
-const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
+// campanita de bingo entre tema y tema: suena mientras Spotify carga el siguiente, no atrasa nada
+let AC=null;const chime=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t0=AC.currentTime+.02,v=Math.max(.15,S.vol/100)*.35;
+ [[784,0],[988,.13],[1319,.26]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;
+  g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(v,t0+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.9);o.connect(g).connect(AC.destination);o.start(t0+d);o.stop(t0+d+1)})}catch(e){}};
+const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bfStop();bfRender()}
  if(cur){stopCur();if(cur.mode==='sing')S.done.push(cur.bingo?{...cur.it,bingo:true}:cur.it)}
  const it=S.queue[0];
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const bg=BINGO(),wait=bg?0:COUNT;
+ const bg=BINGO(),wait=bg?0:COUNT;if(bg)chime();
  const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+wait*1000,userPaused:false,started:false,bg:bgPick(it),bingo:bg,n:bg?S.done.filter(x=>x.bingo).length+1:0,reveal:false};
  renderQueue();renderNow();pub();if(!bg)voz('a');
  const prep=(async()=>{const p=parseLyr(await getLyr(it));if(cur!==me)return;
@@ -721,7 +728,8 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
  if(cur!==me||!me.eng)return;
  let from=0;if(bg){const cs=S.bf?.[it.uri]!=null&&S.bgFrom!=='0'?{from:S.bf[it.uri]}:bgStart(me.sync?me.L:[],it.dur||0);from=it.dur?Math.min(cs.from,Math.max(0,it.dur-45)):cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+25));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
  try{me.eng.vol(S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
- if(cur!==me)return;me.mode='sing';renderNow();pub()};
+ if(cur!==me)return;me.mode='sing';renderNow();pub();
+ if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};// adelanta la letra del que sigue
 const AUTO_WAIT=8;
 const finish=early=>{if(!cur||cur.mode!=='sing')return;stopCur();
  if(cur.bingo){cur.mode='end';S.done.push({...cur.it,bingo:true});save();if(S.queue.length&&S.bgDur!=='-1')return startNext();cur=null;renderQueue();renderNow();pub();return}
