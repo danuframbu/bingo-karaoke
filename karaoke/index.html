@@ -146,10 +146,14 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px s
 .seg button[aria-pressed=true]{background:var(--pink);color:#fff}
 body.bingo .k-only{display:none!important}
 body:not(.bingo) .b-only{display:none!important}
+#actBar{position:sticky;top:0;z-index:50;background:var(--lem,#d8f23a);color:#1a0010;font-weight:700;text-align:center;padding:12px 16px;cursor:pointer}
+#actBar small{font-weight:500;opacity:.8}
+#bgQr svg,#roomQr svg{display:block;width:min(240px,70vw);height:auto}
 .hidden-t{letter-spacing:.2em;color:var(--mute)}
 </style>
 </head>
 <body>
+<div id="actBar" hidden role="alert">🔊 Hacé un clic en cualquier parte de esta página para que suene la música <small>(el navegador lo pide cada vez que se abre o se recarga)</small></div>
 <header>
  <h1><img src="deco/bola.webp" alt="" class="hball">Frambu's<small>THE KARABINGO DISCO BALL</small></h1>
  <div class="row" style="margin:0">
@@ -613,7 +617,7 @@ $('bgQrTv').onchange=e=>{S.qrTv=e.target.checked;save();pub()};
 if(!S.qrTvV2){S.qrTv=false;S.qrTvV2=1;save()}
 $('bgPrint').onclick=()=>{if(!S.bgD)return;const n=Math.max(1,Math.min(400,+$('bgN').value||20));window.open(cartonBase()+S.bgD+'&print='+n,'_blank')};
 const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').replace(/^.*?(karabingo|fiesta)\s*/i,'').trim();
- try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
+ S.bgV=Date.now();try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
  T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
  $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo» arriba.`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
@@ -644,10 +648,9 @@ const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),
  if(c<=0){el.textContent=`${n} temas enteros: el bingo dura bastante (más de una hora con una fiesta completa).`;return}
  const per=c+GAP,m=x=>Math.max(1,Math.round(x/60));
  el.textContent=`${n} temas, ${c} segundos cada uno: la primera línea sale cerca del minuto ${m(0.33*n*per)} y el cartón lleno cerca del minuto ${m(0.91*n*per)}.`+(a&&c===10?' (Con tantos temas no llega: 10 segundos es lo mínimo.)':'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
-bgCardsShow();
-$('bRev').onclick=()=>{if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
+$('bRev').onclick=()=>{if(isRemote()&&!cur)return cmd('rev');if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
 // «+15 s»: si lo están cantando mucho, le suma 15 segundos (se puede tocar varias veces)
-$('bKeep').onclick=()=>{const c=cur;if(!c?.bingo||c.mode!=='sing'||!c.eng)return;
+$('bKeep').onclick=()=>{if(isRemote()&&!cur)return cmd('keep');const c=cur;if(!c?.bingo||c.mode!=='sing'||!c.eng)return;
  if(!c.clipEnd)return;
  c.clipEnd+=15;renderNow();pub();pubT()};
 
@@ -751,7 +754,7 @@ const finish=early=>{if(!cur||cur.mode!=='sing')return;stopCur();
 const endAll=()=>{if(!cur)return;stopCur();if(cur.mode==='count')S.queue.unshift(cur.it);cur=null;save();renderQueue();renderNow();pub()};
 $('bNext').onclick=()=>isRemote()?cmd('next'):startNext();
 $('bStop').onclick=()=>{if(isRemote()&&!cur)return cmd('stop');if(cur?.mode==='sing')finish(true);else endAll()};
-$('bPause').onclick=()=>{if(!cur?.eng||cur.mode!=='sing')return;if(cur.userPaused){cur.userPaused=false;cur.wp=(cur.wp||0)+performance.now()-(cur.wpS||performance.now());cur.eng.resume()}else{cur.userPaused=true;cur.wpS=performance.now();cur.eng.pause()}renderNow();setTimeout(pubT,200)};
+$('bPause').onclick=()=>{if(isRemote()&&!cur)return cmd('pause');if(!cur?.eng||cur.mode!=='sing')return;if(cur.userPaused){cur.userPaused=false;cur.wp=(cur.wp||0)+performance.now()-(cur.wpS||performance.now());cur.eng.resume()}else{cur.userPaused=true;cur.wpS=performance.now();cur.eng.pause()}renderNow();setTimeout(pubT,200)};
 $('bRestart').onclick=()=>{if(!cur?.eng||cur.mode!=='sing')return;cur.eng.seek(0);if(cur.userPaused){cur.userPaused=false;cur.eng.resume()}if(!cur.sync)cur.i=0;renderNow();setTimeout(pub,200)};
 const offShow=()=>{const o=cur?.off||0;$('oVal').textContent=o?`Letra ${o>0?'+':''}${o.toFixed(1)} s`:'Letra a tiempo';$('offTip').hidden=!o};
 $('oMin').onclick=()=>{if(!cur)return;cur.off=Math.round((cur.off-0.5)*10)/10;offShow();pubT()};
@@ -773,7 +776,12 @@ const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='si
  $('bPause').textContent=sing&&c.userPaused?'Seguir':'Pausa';
  $('lBox').hidden=!(sing&&!c.sync);offShow();fShow();
  $('bNext').textContent=BINGO()?(!c&&!S.done.some(x=>x.bingo)?'Empezar el bingo':'Siguiente tema'):c&&c.mode!=='end'?'Pasar al siguiente':'Que cante el siguiente';
- if(!c&&isRemote()&&RN&&RN.mode){$('nState').textContent=RN.mode==='count'?'Preparándose… (en la compu)':RN.mode==='end'?'Terminó':'Cantando ahora (en la compu)';$('nWho').textContent=RN.who||RN.title;$('nSong').textContent=`${RN.title} · ${RN.artist}`;$('nBar').style.width='0';$('nT').textContent=$('nD').textContent='';say('La letra se ve en la tele.');$('bStop').disabled=false;$('bStop').textContent='Terminar';$('bNext').textContent='Que cante el siguiente';return}
+ if(!c&&isRemote()&&RN&&RN.mode){const sg=RN.mode==='sing';$('nState').textContent=(RN.mode==='count'?'Arrancando… (en la compu)':RN.mode==='end'?'Terminó':RN.bingo?'Sonando (en la compu)':'Cantando ahora (en la compu)')+(RN.paused?' · en pausa':'');
+  if(RN.bingo){$('nWho').textContent='Tema '+(RN.n||'');$('nSong').innerHTML=RN.reveal?esc(`${RN.title} · ${RN.artist}`):'<span class="hidden-t">• • • oculto • • •</span>'}else{$('nWho').textContent=RN.who||RN.title;$('nSong').textContent=`${RN.title} · ${RN.artist}`}
+  $('nBar').style.width='0';$('nT').textContent='';$('nD').textContent='';remTick();say(RN.act===false?'⚠ En la compu falta un clic para que suene: tocá una vez la página de la compu.':'La letra se ve en la tele.');
+  $('bStop').disabled=false;$('bStop').textContent='Terminar';$('bPause').disabled=!sg;$('bPause').textContent=RN.paused?'Seguir':'Pausa';$('bRestart').disabled=true;
+  $('bRev').disabled=!(RN.bingo&&sg);$('bRev').textContent=RN.reveal?'Ocultar el tema':'Mostrar el tema';$('bKeep').disabled=!(RN.bingo&&sg&&RN.left!=null);
+  $('bNext').textContent=BINGO()?'Siguiente tema':'Que cante el siguiente';return}
  if(!c&&BINGO()){$('bRev').disabled=true;$('bKeep').disabled=true;$('nState').textContent='Bingo';$('nWho').textContent=S.queue.length?`Quedan ${S.queue.length} temas`:'Bingo musical';
   const ini=!S.done.some(x=>x.bingo);$('nSong').textContent=S.queue.length?(ini?'Cuando todos tengan su cartón, tocá «Empezar el bingo».':'Tocá «Siguiente tema» para seguir.'):'Elegí la fiesta abajo y tocá «Preparar el bingo».';$('bNext').textContent=ini?'Empezar el bingo':'Siguiente tema';
   $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
@@ -789,6 +797,8 @@ const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='si
  else renderLine()};
 
 let beat=0;
+// en el celu: cuenta cuánto falta para que pase el tema del bingo (con el horario que manda la compu)
+const remTick=()=>{if(!isRemote()||cur||!RN?.bingo||RN.mode!=='sing')return;$('nD').textContent=RN.end?'pasa en '+mmss(Math.max(0,Math.ceil((RN.end-Date.now())/1000))):RN.left!=null?'en pausa':''};setInterval(remTick,500);
 const tick=()=>{const c=cur;if(!c||c.mode!=='sing'||!c.eng)return;
  const t=c.eng.now(),d=c.eng.dur||0;
  $('nT').textContent=mmss(t);$('nD').textContent=mmss(d);$('nBar').style.width=d?Math.min(100,t/d*100)+'%':'0';
@@ -875,21 +885,27 @@ const DEV=Math.random().toString(36).slice(2,8);const T0=Date.now();
 const ROOM={code:'',ver:0,es:null};let RN=null,applying=false;
 try{ROOM.code=localStorage.getItem(K+':sala')||''}catch(e){}
 {const h=new URLSearchParams(location.hash.slice(1));if(h.get('sala')){ROOM.code=h.get('sala');if(h.get('cid')&&!sp.cid){sp.cid=h.get('cid');spSave()}try{localStorage.setItem(K+':sala',ROOM.code)}catch(e){}history.replaceState(null,'',location.pathname+location.search)}}
+/* el navegador no deja sonar nada hasta que se hace un clic en esta página (también después de recargar) */
+const audioOk=()=>navigator.userActivation?navigator.userActivation.hasBeenActive:true;
+const actShow=()=>{const b=$('actBar');if(b)b.hidden=audioOk()||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)};
+addEventListener('pointerdown',()=>{try{sp.pl?.activateElement?.()}catch(e){}setTimeout(()=>{actShow();lastNow='';try{pubNow()}catch(e){}},50)},true);
+addEventListener('keydown',()=>setTimeout(actShow,50),true);
 const isRemote=()=>!!ROOM.code&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 const topic=()=>'frambu-karaoke-'+ROOM.code;
 const pack=async o=>{const cs=new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('deflate-raw'));const b=new Uint8Array(await new Response(cs).arrayBuffer());let t='';b.forEach(x=>t+=String.fromCharCode(x));return 'fk1:'+btoa(t)};
 const unpack=async str=>{if(!str.startsWith('fk1:'))return null;const b=Uint8Array.from(atob(str.slice(4)),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text())};
 const send=async o=>{if(!ROOM.code)return;try{await fetch('https://ntfy.sh/'+topic(),{method:'POST',body:await pack({...o,v:Date.now(),from:DEV})})}catch(e){}};
 const slim=x=>({id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
-const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:S.done.slice(-10).map(slim),...(isRemote()?{}:{bgD:S.bgD||''})})};
+const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:S.done.slice(-10).map(slim),bgD:S.bgD||'',bgV:S.bgV||0})};
 const syncQ=()=>{if(!ROOM.code||applying)return;clearTimeout(syncQ.t);syncQ.t=setTimeout(sendQ,250)};
 let lastNow='';
-const pubNow=()=>{if(!ROOM.code||isRemote())return;const n=cur?{mode:cur.mode,who:cur.it.who,title:cur.it.title,artist:cur.it.artist}:{};const k=JSON.stringify(n);if(k===lastNow)return;lastNow=k;send({t:'now',now:n})};
+const pubNow=()=>{if(!ROOM.code||isRemote())return;const c=cur,wl=c?.clipEnd&&c.w0?c.clipEnd-(c.clipFrom||0)+1.5-(performance.now()-c.w0-(c.wp||0))/1000:null;
+ const n=c?{mode:c.mode,who:c.it.who,title:c.it.title,artist:c.it.artist,bingo:!!c.bingo,n:c.n,reveal:!!c.reveal,paused:!!c.userPaused,end:wl!=null&&!c.userPaused?Math.round(Date.now()+wl*1000):null,left:wl!=null?Math.round(wl):null,act:audioOk()}:{act:audioOk()};const k=JSON.stringify(n);if(k===lastNow)return;lastNow=k;send({t:'now',now:n})};
 const cmd=async c=>{if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd',c});$('nState').textContent='Enviado a la compu…'};
 const onMsg=async d=>{if(!d||d.from===DEV)return;
- if(d.t==='q'&&d.v>ROOM.ver){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(isRemote()&&d.bgD!==undefined&&d.bgD!==S.bgD){S.bgD=d.bgD;bgCardsShow()}save();applying=false;renderQueue();renderNow();pub()}
+ if(d.t==='q'&&d.v>ROOM.ver){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)&&d.bgD!==S.bgD){S.bgD=d.bgD;S.bgV=d.bgV;bgCardsShow()}save();applying=false;renderQueue();renderNow();pub()}
  else if(d.t==='now'){RN=d.now;if(isRemote())renderNow()}
- else if(d.t==='cmd'&&d.v>T0&&!isRemote()&&spOn()){if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}}};
+ else if(d.t==='cmd'&&d.v>T0&&!isRemote()&&spOn()){if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}else if(d.c==='rev')$('bRev').onclick();else if(d.c==='keep')$('bKeep').onclick();else if(d.c==='pause')$('bPause').onclick()}};
 const listen=()=>{ROOM.es?.close();if(!ROOM.code)return;
  const es=ROOM.es=new EventSource(`https://ntfy.sh/${topic()}/sse?since=12h`);
  es.onmessage=async e=>{try{const m=JSON.parse(e.data);if(m.event&&m.event!=='message')return;onMsg(await unpack(m.message||''))}catch(err){}}};
@@ -908,7 +924,7 @@ $('bRoomOff').onclick=()=>{ROOM.es?.close();ROOM.code='';try{localStorage.remove
 $('bCel').onclick=()=>{if(!ROOM.code)$('bRoom').click();$('cfg').open=true;$('roomBox').scrollIntoView({behavior:'smooth',block:'center'})};
 listen();roomRender();setInterval(roomRender,5000);
 
-modeShow();renderQueue();renderNow();ownMsg();findHint();pub();INIT=1;bgEst();spInit();
+modeShow();renderQueue();renderNow();ownMsg();findHint();pub();INIT=1;bgEst();spInit();bgCardsShow();setTimeout(actShow,300);
 }
 </script>
 </body>
