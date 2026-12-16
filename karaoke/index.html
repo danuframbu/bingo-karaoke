@@ -175,6 +175,7 @@ body:not(.bingo) .b-only{display:none!important}
     <button id="bRestart" disabled>Desde el principio</button>
     <button id="bStop" disabled>Terminar</button>
     <button class="hot b-only" id="bRev" disabled>Mostrar el tema</button>
+    <button class="b-only" id="bKeep" disabled title="Si lo están cantando mucho, que no pase solo">Dejarlo sonar</button>
    </div>
    <div class="ctl">
     <div><button class="sm" id="oMin" aria-label="Atrasar la letra">−</button><output id="oVal">Letra a tiempo</output><button class="sm" id="oPlus" aria-label="Adelantar la letra">+</button></div>
@@ -641,6 +642,11 @@ const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),
  el.textContent=`${n} temas, ${c} segundos cada uno: la primera línea sale cerca del minuto ${m(0.33*n*per)} y el cartón lleno cerca del minuto ${m(0.91*n*per)}.`+(a&&c===10?' (Con tantos temas no llega: 10 segundos es lo mínimo.)':'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
 bgCardsShow();
 $('bRev').onclick=()=>{if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
+// «Dejarlo sonar»: el tema no pasa solo hasta que lo vuelvas a activar o toques «Siguiente tema»
+$('bKeep').onclick=()=>{const c=cur;if(!c?.bingo||c.mode!=='sing'||!c.eng)return;
+ if(c.keep){c.keep=false;const t=c.eng.now();c.clipFrom=t;c.clipEnd=t+10;c.w0=performance.now();c.wp=0}
+ else{c.keep=true;c.clipEnd=0}
+ renderNow();pub();pubT()};
 
 /* ---------- fila ---------- */
 let OPEN='';
@@ -762,7 +768,7 @@ const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='si
  $('lBox').hidden=!(sing&&!c.sync);offShow();fShow();
  $('bNext').textContent=BINGO()?(!c&&!S.done.some(x=>x.bingo)?'Empezar el bingo':'Siguiente tema'):c&&c.mode!=='end'?'Pasar al siguiente':'Que cante el siguiente';
  if(!c&&isRemote()&&RN&&RN.mode){$('nState').textContent=RN.mode==='count'?'Preparándose… (en la compu)':RN.mode==='end'?'Terminó':'Cantando ahora (en la compu)';$('nWho').textContent=RN.who||RN.title;$('nSong').textContent=`${RN.title} · ${RN.artist}`;$('nBar').style.width='0';$('nT').textContent=$('nD').textContent='';say('La letra se ve en la tele.');$('bStop').disabled=false;$('bStop').textContent='Terminar';$('bNext').textContent='Que cante el siguiente';return}
- if(!c&&BINGO()){$('bRev').disabled=true;$('nState').textContent='Bingo';$('nWho').textContent=S.queue.length?`Quedan ${S.queue.length} temas`:'Bingo musical';
+ if(!c&&BINGO()){$('bRev').disabled=true;$('bKeep').disabled=true;$('bKeep').textContent='Dejarlo sonar';$('bKeep').classList.remove('hot');$('nState').textContent='Bingo';$('nWho').textContent=S.queue.length?`Quedan ${S.queue.length} temas`:'Bingo musical';
   const ini=!S.done.some(x=>x.bingo);$('nSong').textContent=S.queue.length?(ini?'Cuando todos tengan su cartón, tocá «Empezar el bingo».':'Tocá «Siguiente tema» para seguir.'):'Elegí la fiesta abajo y tocá «Preparar el bingo».';$('bNext').textContent=ini?'Empezar el bingo':'Siguiente tema';
   $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
  if(!c){$('bRev').disabled=true;$('nState').textContent='Nadie cantando';const q=S.queue[0];$('nWho').textContent=q?`Sigue: ${q.who}`:'¡Anotá a la primera persona!';
@@ -771,7 +777,7 @@ const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='si
  $('nState').textContent=c.mode==='count'?'Preparándose…':c.mode==='end'?'Terminó':c.bingo?'Sonando':'Cantando ahora';
  if(c.bingo){$('nWho').textContent='Tema '+c.n;$('nSong').innerHTML=c.reveal?esc(`${c.it.title} · ${c.it.artist}`):'<span class="hidden-t">• • • oculto • • •</span>'}
  else{$('nWho').textContent=c.it.who||c.it.title;$('nSong').textContent=`${c.it.title} · ${c.it.artist}`}
- $('bRev').disabled=!(c.bingo&&c.mode==='sing');$('bRev').textContent=c.reveal?'Ocultar el tema':'Mostrar el tema';
+ $('bRev').disabled=!(c.bingo&&c.mode==='sing');$('bKeep').disabled=!(c.bingo&&c.mode==='sing');$('bKeep').textContent=c.keep?'Que pase solo (en 10 s)':'Dejarlo sonar';$('bKeep').classList.toggle('hot',!!c.keep);$('bRev').textContent=c.reveal?'Ocultar el tema':'Mostrar el tema';
  if(c.mode==='end')$('nLine').innerHTML=`<b>¡Aplausos!</b><span>${S.queue.length?'Sigue '+esc(S.queue[0].who)+(S.auto?', arranca solo en unos segundos.':'. Tocá «Siguiente» cuando quieras.'):'No hay nadie más en la fila.'}</span>`;
  else if(c.mode==='count')say('Cuenta regresiva en la tele…');
  else renderLine()};
@@ -781,6 +787,7 @@ const tick=()=>{const c=cur;if(!c||c.mode!=='sing'||!c.eng)return;
  const t=c.eng.now(),d=c.eng.dur||0;
  $('nT').textContent=mmss(t);$('nD').textContent=mmss(d);$('nBar').style.width=d?Math.min(100,t/d*100)+'%':'0';
  if(c.sync){const tt=t+c.off;let i=-1;for(let j=0;j<c.L.length;j++){if(c.L[j].t<=tt)i=j;else break}if(i!==c.i){c.i=i;renderLine();pubT()}}
+ if(c.bingo){const wl=c.clipEnd&&c.w0?c.clipEnd-(c.clipFrom||0)+1.5-(performance.now()-c.w0-(c.wp||0))/1000:null,left=c.clipEnd?Math.min(c.clipEnd-t,wl??1e9):null;$('nD').textContent=c.keep?'sin límite':left!=null?'pasa en '+mmss(Math.max(0,Math.ceil(left))):mmss(d)}
  if(c.clipEnd&&t>=c.clipEnd)return finish();
  // respaldo con el reloj de la compu: si Spotify no avisa bien la posición, igual pasa al siguiente a tiempo
  if(c.clipEnd&&c.w0&&!c.userPaused&&(performance.now()-c.w0-(c.wp||0))/1000>=c.clipEnd-(c.clipFrom||0)+1.5)return finish();
