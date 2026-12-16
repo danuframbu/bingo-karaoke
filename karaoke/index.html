@@ -59,6 +59,7 @@ main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .q .acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:end}
 .q .acts button{min-height:36px;min-width:36px;padding:4px 10px;font-size:14px;background:var(--bg)}
 .q .acts button.go{background:var(--lem)}
+@media (max-width:760px){.q li{grid-template-columns:auto minmax(0,1fr)}.q .acts{grid-column:1/-1;justify-content:flex-start}}
 .done li{opacity:.8}
 .done li::before{content:"✓";color:var(--ok)}
 .empty{color:var(--mute);margin:0}
