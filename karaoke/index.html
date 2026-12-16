@@ -657,7 +657,7 @@ const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),
  el.textContent=`${n} temas, ${c} segundos cada uno: la primera línea sale cerca del minuto ${m(0.33*n*per)} y el cartón lleno cerca del minuto ${m(0.91*n*per)}.`+(a&&c===10?' (Con tantos temas no llega: 10 segundos es lo mínimo.)':'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
 /* «Terminar el bingo»: pide un segundo toque para confirmar (sin ventanitas), corta la música y vacía los temas que faltaban */
 const endBingo=()=>{S.win=null;if(cur){stopCur();if(cur.mode==='sing')S.done.push({...cur.it,bingo:true});cur=null}S.queue=[];save();renderQueue();renderNow();pub()};
-/* ---------- ¡BINGO! desde el cartón del celu (por ntfy) o a mano (cartones de papel) ---------- */
+/* ---------- ¡BINGO! desde el cartón del celu (conexión directa) o a mano (cartones de papel) ---------- */
 const fnv=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 const played=()=>{const p=new Set(S.done.filter(x=>x.bingo).map(x=>x.uri));if(cur&&cur.bingo&&cur.mode!=='count')p.add(cur.it.uri);return p};
 const winPause=()=>{if(cur?.mode==='sing'&&!cur.userPaused){$('bPause').onclick();S.win.paused=1}};
@@ -670,9 +670,11 @@ const onClaim=d=>{if(!d||d.t!=='bingo'||!BINGO()||isRemote())return;const name=S
  S.win={name,ok,k:ok?S.bgWins.length:0,miss:miss.map(title),short:Math.max(0,(d.need||24)-m.length)};winPause();save();
  try{VOZ.ap.currentTime=0;VOZ.ap.volume=Math.max(.4,S.vol/100);VOZ.ap.play().catch(()=>{})}catch(e){}
  renderNow();pub()};
-let bgES=null,bgTopic='';
-const bgListen=()=>{const t=BINGO()&&S.bgD&&!isRemote()?'frambu-bingo-'+fnv(S.bgD):'';if(t===bgTopic)return;bgTopic=t;bgES?.close();bgES=null;if(!t)return;
- bgES=new EventSource(`https://ntfy.sh/${t}/sse`);bgES.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event&&m.event!=='message')return;onClaim(JSON.parse(m.message||'null'))}catch(err){}}};
+let bgPeer=null,bgTopic='';
+const bgListen=async()=>{const t=BINGO()&&S.bgD&&!isRemote()?'frambu-bingo-'+fnv(S.bgD):'';if(t===bgTopic&&(!t||bgPeer&&!bgPeer.destroyed))return;bgTopic=t;try{bgPeer?.destroy()}catch(e){}bgPeer=null;if(!t)return;
+ try{await peerLib()}catch(e){return}const pr=bgPeer=new Peer(t,peerOpts());
+ pr.on('connection',c=>{c.on('data',d=>{if(d?.t==='bingo'){onClaim(d);try{c.send({t:'got'})}catch(e){}}})});
+ pr.on('disconnected',()=>{try{pr.reconnect()}catch(e){}});pr.on('error',e=>{if(['network','server-error','socket-error','socket-closed','unavailable-id'].includes(e.type)){try{pr.destroy()}catch(x){}}})};
 setInterval(bgListen,3000);
 /* revisar un cartón impreso por su número: se arma igual que en carton.html (misma semilla) */
 const rngS=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -930,9 +932,9 @@ const edTick=()=>{if(!ed||!ed.eng||!ed.playing)return;const t=ed.eng.now();
 $('bExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(OWN,null,1)],{type:'application/json'}));a.download='mis-letras-karaoke.json';a.click()};
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());let n=0;for(const[k,v]of Object.entries(o))if(v&&typeof v.lrc==='string'){OWN[k]=v;n++}saveOwn();$('ownMsg').textContent=`Cargué ${n} letras. `+$('ownMsg').textContent}catch(err){$('ownMsg').textContent='Ese archivo no es una copia de letras.'}e.target.value=''};
 
-/* ---------- celu como control remoto (sala compartida por ntfy.sh, sin cuentas) ---------- */
+/* ---------- celu como control remoto: conexión directa celu ↔ compu (WebRTC con PeerJS, sin cuentas) ---------- */
 const DEV=Math.random().toString(36).slice(2,8);const T0=Date.now();
-const ROOM={code:'',ver:0,es:null};let RN=null,applying=false;
+const ROOM={code:'',ver:0,peer:null,conns:new Set(),conn:null,alive:0};let RN=null,applying=false;
 try{ROOM.code=localStorage.getItem(K+':sala')||''}catch(e){}
 {const h=new URLSearchParams(location.hash.slice(1));if(h.get('sala')){ROOM.code=h.get('sala');if(h.get('cid')&&!sp.cid){sp.cid=h.get('cid');spSave()}try{localStorage.setItem(K+':sala',ROOM.code)}catch(e){}history.replaceState(null,'',location.pathname+location.search)}}
 /* el navegador no deja sonar nada hasta que se hace un clic en esta página (también después de recargar) */
@@ -941,28 +943,47 @@ const actShow=()=>{const b=$('actBar');if(b)b.hidden=audioOk()||/Android|iPhone|
 addEventListener('pointerdown',()=>{try{sp.pl?.activateElement?.()}catch(e){}setTimeout(()=>{actShow();lastNow='';try{pubNow()}catch(e){}},50)},true);
 addEventListener('keydown',()=>setTimeout(actShow,50),true);
 const isRemote=()=>!!ROOM.code&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-const topic=()=>'frambu-karaoke-'+ROOM.code;
-const pack=async o=>{const cs=new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('deflate-raw'));const b=new Uint8Array(await new Response(cs).arrayBuffer());let t='';b.forEach(x=>t+=String.fromCharCode(x));return 'fk1:'+btoa(t)};
-const unpack=async str=>{if(!str.startsWith('fk1:'))return null;const b=Uint8Array.from(atob(str.slice(4)),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text())};
-/* si ntfy está ocupado (429) o falla la red, reintenta un par de veces */
-const send=async o=>{if(!ROOM.code)return;const body=await pack({...o,v:Date.now(),from:DEV});for(let k=0;k<4;k++){try{const r=await fetch('https://ntfy.sh/'+topic(),{method:'POST',body});if(r.ok)return true}catch(e){}await new Promise(r=>setTimeout(r,1500*(k+1)))}return false};
+const hostId=()=>'frambu-karaoke-'+ROOM.code;
+const peerLib=()=>peerLib.p||(peerLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='lib/peerjs.min.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
+/* en pruebas locales se usa un servidor de PeerJS propio; en la web, el gratuito de PeerJS */
+const peerOpts=()=>/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?{host:location.hostname,port:9000,path:'/pj',debug:0}:{debug:0};
+const sendTo=(c,o)=>{try{if(c?.open){c.send(o);return true}}catch(e){}return false};
+const send=async o=>{if(!ROOM.code)return false;const m={...o,v:Date.now(),from:DEV};
+ if(isRemote())return sendTo(ROOM.conn,m);let any=false;ROOM.conns.forEach(c=>{any=sendTo(c,m)||any});return any};
 const slim=x=>({id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
 const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:S.done.slice(-10).map(slim),bgD:S.bgD||'',bgV:S.bgV||0,bgL:S.bgList||[],bgB:S.bgB??null})};
 const syncQ=()=>{if(!ROOM.code||applying)return;clearTimeout(syncQ.t);syncQ.t=setTimeout(sendQ,250)};
 let lastNow='';
 const pubNow=()=>{if(!ROOM.code||isRemote())return;const c=cur,wl=c?.clipEnd&&c.w0?c.clipEnd-(c.clipFrom||0)+1.5-(performance.now()-c.w0-(c.wp||0))/1000:null;
  const n=c?{mode:c.mode,who:c.it.who,title:c.it.title,artist:c.it.artist,bingo:!!c.bingo,n:c.n,reveal:!!c.reveal,paused:!!c.userPaused,end:wl!=null&&!c.userPaused?Math.round(Date.now()+wl*1000):null,left:wl!=null?Math.round(wl):null,act:audioOk(),win:S.win||null}:{act:audioOk(),win:S.win||null};const k=JSON.stringify({...n,left:null,end:n.end?Math.round(n.end/4000):null});if(k===lastNow)return;lastNow=k;send({t:'now',now:n})};
-const cmd=async c=>{if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd',c});$('nState').textContent='Enviado a la compu…';clearTimeout(cmd.t);cmd.t=setTimeout(()=>say('La compu no respondió. Fijate que la página de la compu esté abierta, con Spotify conectado, y tocala una vez.'),8000)};
+const cmd=async c=>{if(!ROOM.conn?.open){say('El celu no está conectado a la compu. Fijate que Frambu\'s esté abierta en la compu (con «Conectar el celu») y que los dos tengan internet. Si sigue, escaneá el QR de nuevo.');return}if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd',c});$('nState').textContent='Enviado a la compu…';clearTimeout(cmd.t);cmd.t=setTimeout(()=>say('La compu no respondió. Probá de nuevo en unos segundos.'),6000)};
 const onMsg=async d=>{if(!d||d.from===DEV)return;
- if(d.t==='q'&&d.v>ROOM.ver){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)){S.bgD=d.bgD;S.bgV=d.bgV;S.bgList=d.bgL||[];S.bgB=d.bgB;bgCardsShow()}else if(d.bgV===S.bgV&&d.bgB!=null&&S.bgB==null)S.bgB=d.bgBsave();applying=false;renderQueue();renderNow();pub()}
+ if(d.t==='q'&&(isRemote()||d.v>ROOM.ver)){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)){S.bgD=d.bgD;S.bgV=d.bgV;S.bgList=d.bgL||[];S.bgB=d.bgB;bgCardsShow()}else if(d.bgV===S.bgV&&d.bgB!=null&&S.bgB==null)S.bgB=d.bgB;save();applying=false;renderQueue();renderNow();pub()}
  else if(d.t==='now'){RN=d.now;clearTimeout(cmd.t);if(isRemote())renderNow()}
- else if(d.t==='cmd'&&d.v>T0&&!isRemote()&&spOn()){if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}else if(d.c==='rev')$('bRev').onclick();else if(d.c==='keep')$('bKeep').onclick();else if(d.c==='pause')$('bPause').onclick();else if(d.c==='endbingo')endBingo();else if(d.c==='bgcont')winClose();else if(d.c==='hay')$('bHay').onclick();else if(/^chk:\d+$/.test(d.c)){$('bwNum').value=d.c.slice(4);chkPaper()}}};
-const listen=()=>{ROOM.es?.close();if(!ROOM.code)return;
- const es=ROOM.es=new EventSource(`https://ntfy.sh/${topic()}/sse?since=12h`);
- es.onmessage=async e=>{try{const m=JSON.parse(e.data);if(m.event&&m.event!=='message')return;let txt=m.message||'';if(m.attachment?.url&&!txt.startsWith('fk1:'))txt=await (await fetch(m.attachment.url)).text();onMsg(await unpack(txt))}catch(err){}}};
+ else if(d.t==='hello'&&!isRemote()){sendQ();lastNow='';pubNow();send({t:'alive'})}
+ else if(d.t==='alive'||d.t==='ack'){ROOM.alive=Date.now();if(isRemote())roomRender();if(d.t==='ack'){clearTimeout(cmd.t);if(d.msg)say(d.msg)}}
+ else if(d.t==='cmd'&&d.v>T0-5000&&!isRemote()&&!spOn()){send({t:'ack',msg:sp.tok?'En la compu, Spotify todavía no está listo. Recargá la página de la compu y tocala una vez.':'En la compu, Spotify no está conectado. Conectalo en Configuración de la compu.'})}
+ else if(d.t==='cmd'&&d.v>T0-5000&&!isRemote()&&spOn()){if(d.c==='next'&&!S.queue.length&&!cur)send({t:'ack',msg:'La compu no tiene temas preparados. Tocá «Preparar el bingo».'});else send({t:'ack'});if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}else if(d.c==='rev')$('bRev').onclick();else if(d.c==='keep')$('bKeep').onclick();else if(d.c==='pause')$('bPause').onclick();else if(d.c==='endbingo')endBingo();else if(d.c==='bgcont')winClose();else if(d.c==='hay')$('bHay').onclick();else if(/^chk:\d+$/.test(d.c)){$('bwNum').value=d.c.slice(4);chkPaper()}}};
+const listen=async()=>{clearTimeout(listen.t);try{ROOM.peer?.destroy()}catch(e){}ROOM.peer=null;ROOM.conns.clear();ROOM.conn=null;if(!ROOM.code)return;
+ try{await peerLib()}catch(e){return}const code=ROOM.code,retry=ms=>{clearTimeout(listen.t);listen.t=setTimeout(()=>{if(ROOM.code===code)listen()},ms)};
+ if(!isRemote()){// la compu: recibe a los celus
+  const pr=ROOM.peer=new Peer(hostId(),peerOpts());
+  pr.on('connection',c=>{c.on('open',()=>{ROOM.conns.add(c);ROOM.alive=Date.now();roomRender()});c.on('data',d=>onMsg(d));c.on('close',()=>{ROOM.conns.delete(c);roomRender()});c.on('error',()=>ROOM.conns.delete(c))});
+  pr.on('disconnected',()=>{try{pr.reconnect()}catch(e){}});
+  pr.on('error',e=>{if(e.type==='unavailable-id'){ROOM.err='Este código ya está abierto en otra pestaña o compu. Cerrala, o tocá «Desconectar el celu» y conectalo de nuevo.';roomRender()}if(['network','server-error','socket-error','socket-closed','unavailable-id'].includes(e.type))retry(5000)});
+  pr.on('open',()=>{ROOM.err='';roomRender()});
+ }else{// el celu: se conecta a la compu
+  const pr=ROOM.peer=new Peer(peerOpts());
+  const dial=()=>{if(ROOM.peer!==pr||pr.destroyed)return;const c=pr.connect(hostId(),{reliable:true});
+   const to=setTimeout(()=>{if(!c.open){try{c.close()}catch(e){}dial()}},8000);
+   c.on('open',()=>{clearTimeout(to);ROOM.conn=c;sendTo(c,{t:'hello',v:Date.now(),from:DEV})});c.on('data',d=>onMsg(d));
+   c.on('close',()=>{if(ROOM.conn===c)ROOM.conn=null;roomRender();setTimeout(dial,2000)})};
+  pr.on('open',dial);pr.on('disconnected',()=>{try{pr.reconnect()}catch(e){}});
+  pr.on('error',e=>{if(e.type==='peer-unavailable'){ROOM.alive=0;roomRender();setTimeout(dial,4000)}else if(['network','server-error','socket-error','socket-closed'].includes(e.type))retry(5000)});
+ }};
 const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='lib/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
 const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
- $('roomTag').textContent=isRemote()?'Control remoto conectado':'Celu conectado';
+ {const ok=isRemote()?!!ROOM.conn?.open&&Date.now()-(ROOM.alive||0)<30000:ROOM.conns.size>0;$('roomTag').textContent=isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…');$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
  const link=on?`${RED}#sala=${ROOM.code}&cid=${encodeURIComponent(sp.cid)}`:'';
  $('roomLink').hidden=$('roomQr').hidden=!on||isRemote();
  if(!on){$('roomMsg').textContent='Dejá esta compu conectada a la tele y anotá a la gente desde el celu. La fila se comparte entre los dos.';return}
@@ -971,9 +992,10 @@ const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('
  $('roomLink').innerHTML=`<a href="${esc(link)}" target="_blank" rel="noopener">Link para el celu</a>`;
  try{await qrLib();const q=qrcode(0,'M');q.addData(link);q.make();$('roomQr').innerHTML=q.createSvgTag({cellSize:5,margin:2})}catch(e){$('roomQr').hidden=true}};
 $('bRoom').onclick=()=>{ROOM.code=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');try{localStorage.setItem(K+':sala',ROOM.code)}catch(e){}listen();syncQ();lastNow='';pubNow();roomRender();$('cfg').open=true};
-$('bRoomOff').onclick=()=>{ROOM.es?.close();ROOM.code='';try{localStorage.removeItem(K+':sala')}catch(e){}roomRender();renderNow()};
+$('bRoomOff').onclick=()=>{ROOM.code='';listen();try{localStorage.removeItem(K+':sala')}catch(e){}roomRender();renderNow()};
 $('bCel').onclick=()=>{if(!ROOM.code)$('bRoom').click();$('cfg').open=true;$('roomBox').scrollIntoView({behavior:'smooth',block:'center'})};
 listen();roomRender();setInterval(roomRender,5000);
+setInterval(()=>{if(ROOM.code&&!isRemote())send({t:'alive'})},10000);
 
 modeShow();renderQueue();renderNow();ownMsg();findHint();pub();INIT=1;bgEst();spInit();bgCardsShow();setTimeout(actShow,300);
 }
