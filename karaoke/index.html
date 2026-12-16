@@ -59,6 +59,7 @@ main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .q .acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:end}
 .q .acts button{min-height:36px;min-width:36px;padding:4px 10px;font-size:14px;background:var(--bg)}
 .q .acts button.go{background:var(--lem)}
+.bfl{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.bfl li{background:var(--pan2);border-radius:14px;padding:8px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}.bfl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bfl em{font-style:normal;color:var(--mute);font-size:14px}.bfl em.m{color:var(--lem)}.bfl .acts{display:flex;gap:4px;flex-wrap:wrap}.bfl .acts button{min-height:34px;min-width:34px;padding:4px 10px;font-size:14px;background:rgba(10,0,5,.6)}.bfl .acts button.on{background:var(--lem);color:#1a0010}
 .q li{grid-template-columns:auto minmax(0,1fr) auto;cursor:pointer}.q li::before{grid-row:1;grid-column:1}.q li>div:first-child{grid-row:1;grid-column:2}.q li::after{content:'⋯';color:var(--mute);font-size:20px;padding:0 4px;grid-row:1;grid-column:3}.q li.open::after{content:'×'}
 .q .acts{grid-column:1/-1;justify-content:flex-start;display:none}.q li.open .acts{display:flex}
 .q li b,.q li em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q li.open b,.q li.open em{white-space:normal}
@@ -198,7 +199,11 @@ body:not(.bingo) .b-only{display:none!important}
    <label class="lbl" for="bgFrom">Desde dónde</label>
    <select id="bgFrom"><option value="coro">Un poco antes del estribillo, y que lo termine</option><option value="voz">Desde donde empieza a cantar (sin la intro)</option><option value="0">Desde el principio</option></select>
    <p class="note" style="margin-top:4px">Para encontrar el estribillo uso la letra sincronizada. Si un tema no la tiene, arranca cerca del 30%.</p>
-   <div class="row"><button class="go" id="bgGo">Preparar el bingo</button></div>
+   <div class="row"><button class="go" id="bgGo">Preparar el bingo</button><button class="sm" id="bfRev">Revisar dónde arranca cada tema</button></div>
+   <div id="bfBox" hidden>
+    <p class="note" id="bfMsg"></p>
+    <ol class="bfl" id="bfList"></ol>
+   </div>
    <p class="note" id="bgMsg"></p>
    <div id="bgCards" hidden>
     <h4 style="margin:16px 0 4px">Cartones</h4>
@@ -555,7 +560,30 @@ $('mK').onclick=()=>setMode('karaoke');$('mB').onclick=()=>setMode('bingo');
 $('bgDur').value=S.bgDur;$('bgFrom').value=S.bgFrom;
 $('bgMin').value=S.bgMin;$('bgDur').onchange=e=>{S.bgDur=e.target.value;save();bgEst()};$('bgMin').onchange=e=>{S.bgMin=e.target.value;save();bgEst()};$('bgFrom').onchange=e=>{S.bgFrom=e.target.value;save()};
 $('bgPl').onchange=e=>{S.bgPl=e.target.value;save();bgEst()};
-$('bgGo').onclick=async()=>{const id=$('bgPl').value;if(!id)return $('bgMsg').textContent='Primero conectá Spotify en Configuración y elegí una fiesta.';
+// Revisar arranques de toda la fiesta (una vez, antes del evento)
+let BF=[],bfEng=null,bfOn=-1;
+const bfAuto=async t=>{const p=parseLyr(await getLyr(t));const o=S.bgFrom;S.bgFrom='coro';const c=bgStart(p.sync?p.L:[],t.dur||0);S.bgFrom=o;return t.dur?Math.min(c.from,Math.max(0,t.dur-45)):c.from};
+const bfVal=x=>S.bf?.[x.t.uri]??x.auto;
+const bfRender=()=>{$('bfList').innerHTML=BF.map((x,i)=>{const man=S.bf?.[x.t.uri]!=null;return`<li><div><b>${esc(x.t.title)}</b><em class="${man?'m':''}">${esc(x.t.artist)} · arranca en ${x.auto==null?'…':mmss(bfVal(x))}${man?' (a mano)':''}</em></div>
+ <div class="acts"><button data-a="pl" data-i="${i}" class="${bfOn===i?'on':''}" aria-label="Escuchar ${esc(x.t.title)} desde el arranque">${bfOn===i?'■':'▶'}</button><button data-a="m" data-i="${i}" aria-label="Arrancar 5 segundos antes">−5 s</button><button data-a="p" data-i="${i}" aria-label="Arrancar 5 segundos después">+5 s</button>${man?`<button data-a="au" data-i="${i}">Auto</button>`:''}</div></li>`}).join('')};
+const bfStop=()=>{if(bfEng){try{bfEng.stop()}catch(e){}}bfEng=null;bfOn=-1};
+$('bfRev').onclick=async()=>{const id=$('bgPl').value;if(!id)return $('bgMsg').textContent='Primero conectá Spotify en Configuración y elegí una fiesta.';
+ $('bfBox').hidden=false;$('bfMsg').textContent='Cargando la fiesta y buscando los estribillos…';const T=[];
+ try{let url=`/playlists/${id}/items?limit=50`;while(url&&T.length<1000){const j=await api(url);(j?.items||[]).forEach(x=>{const t=trackOf(x?.item||x?.track);if(t)T.push(t)});url=j?.next||''}}
+ catch(e){return $('bfMsg').textContent=e.message}
+ bfFill(T)};
+const bfFill=async T=>{$('bfBox').hidden=false;BF=T.map(t=>({t,auto:null}));bfRender();
+ for(const x of BF){try{x.auto=await bfAuto(x.t)}catch(e){x.auto=Math.round((x.t.dur||0)*0.3)}bfRender()}
+ $('bfMsg').textContent='Tocá ▶ para escuchar cada tema desde donde va a arrancar en el bingo. Si no te gusta, movelo con −5 s / +5 s (queda guardado). «Auto» lo devuelve al automático.'};
+window.__bfFill=bfFill;
+$('bfList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const x=BF[+b.dataset.i];if(!x)return;const i=+b.dataset.i;
+ if(b.dataset.a==='pl'){const was=bfOn===i;bfStop();if(!was){if(cur)return $('bfMsg').textContent='Mientras suena un tema no se puede escuchar acá. Terminalo primero.';
+   const en=x.t.src==='demo'?mkClock(x.t.dur):(spOn()?mkSp(x.t):null);if(!en){bfRender();return $('bfMsg').textContent='Conectá Spotify para escuchar.'}
+   if(en.kind==='sp')sp.pl.activateElement?.();en.vol(S.vol/100);await en.start(bfVal(x));if(en.kind==='clock')en.seek(bfVal(x));bfEng=en;bfOn=i}}
+ else if(b.dataset.a==='au'){delete S.bf[x.t.uri];save()}
+ else{S.bf=S.bf||{};S.bf[x.t.uri]=Math.max(0,bfVal(x)+(b.dataset.a==='m'?-5:5));save();if(bfOn===i&&bfEng){bfEng.seek?bfEng.seek(S.bf[x.t.uri]):0}}
+ bfRender()};
+$('bgGo').onclick=async()=>{bfStop();const id=$('bgPl').value;if(!id)return $('bgMsg').textContent='Primero conectá Spotify en Configuración y elegí una fiesta.';
  S.bgPl=id;S.pl=id;$('bgMsg').textContent='Cargando la fiesta…';const T=[];
  try{let url=`/playlists/${id}/items?limit=50`;while(url&&T.length<1000){const j=await api(url);(j?.items||[]).forEach(x=>{const t=trackOf(x?.item||x?.track);if(t)T.push(t)});url=j?.next||''}}
  catch(e){return $('bgMsg').textContent=e.message}
