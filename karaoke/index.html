@@ -176,11 +176,12 @@ body:not(.bingo) .b-only{display:none!important}
    <div class="row">
     <button class="go" id="bNext">Que cante el siguiente</button>
     <button id="bPause" disabled>Pausa</button>
-    <button id="bRestart" disabled>Desde el principio</button>
-    <button id="bStop" disabled>Terminar</button>
+    <button class="k-only" id="bRestart" disabled>Desde el principio</button>
+    <button class="k-only" id="bStop" disabled>Terminar</button>
     <button class="hot b-only" id="bRev" disabled>Mostrar el tema</button>
     <button class="b-only" id="bKeep" disabled title="Si lo están cantando mucho, le suma 15 segundos (podés tocarlo varias veces)">+15 s</button>
    </div>
+   <div class="row b-only" style="margin-top:6px"><button class="sm" id="bEndBg" disabled title="Corta la música y da por terminado el bingo. Para jugar otro, tocá «Preparar el bingo».">Terminar el bingo</button></div>
    <div class="ctl">
     <div><button class="sm" id="oMin" aria-label="Atrasar la letra">−</button><output id="oVal">Letra a tiempo</output><button class="sm" id="oPlus" aria-label="Adelantar la letra">+</button></div>
     <div id="lBox" hidden><button class="sm" id="lPrev">◀ Línea</button><button class="sm" id="lNext">Línea ▶</button></div>
@@ -270,7 +271,7 @@ body:not(.bingo) .b-only{display:none!important}
     <h4>Voz de la presentadora</h4>
     <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» de arriba las apagás y quedan solo los aplausos.</p>
     <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
-    <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
+    <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="latido">Latido suave (mientras carga)</option><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
     <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button><button class="sm" id="vozT3">Escuchar el del bingo</button></div>
    </section>
    <section id="fBox">
@@ -551,7 +552,7 @@ fRender();$('cfg').addEventListener('toggle',()=>{if($('cfg').open)fRender()});
 /* ---------- voz de la presentadora ---------- */
 const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3'),sashay:new Audio('voces/final-sashay.mp3'),hit:new Audio('voces/bingo-hit.mp3'),next:new Audio('voces/bingo-next.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
 if(!S.vozFin)S.vozFin='rupaul';$('vozFin').value=S.vozFin;$('vozFin').onchange=e=>{S.vozFin=e.target.value;save()};
-if(!S.vozBgV3){S.vozBg='no';S.vozBgV3=1}$('vozBg').value=S.vozBg;$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();bgSnd(true)};
+if(!S.vozBgV4){S.vozBg='latido';S.vozBgV4=1}$('vozBg').value=S.vozBg;const vozT3Show=()=>$('vozT3').hidden=S.vozBg==='no';vozT3Show();$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();vozT3Show();bgSnd(true)};
 if(S.voz===undefined)S.voz=true;
 const vozShow=()=>{$('vozBtn').textContent='Voces: '+(S.voz?'sí':'no');$('vozBtn').setAttribute('aria-pressed',S.voz)};vozShow();
 $('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
@@ -648,6 +649,10 @@ const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),
  if(c<=0){el.textContent=`${n} temas enteros: el bingo dura bastante (más de una hora con una fiesta completa).`;return}
  const per=c+GAP,m=x=>Math.max(1,Math.round(x/60));
  el.textContent=`${n} temas, ${c} segundos cada uno: la primera línea sale cerca del minuto ${m(0.33*n*per)} y el cartón lleno cerca del minuto ${m(0.91*n*per)}.`+(a&&c===10?' (Con tantos temas no llega: 10 segundos es lo mínimo.)':'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
+/* «Terminar el bingo»: pide un segundo toque para confirmar (sin ventanitas), corta la música y vacía los temas que faltaban */
+const endBingo=()=>{if(cur){stopCur();if(cur.mode==='sing')S.done.push({...cur.it,bingo:true});cur=null}S.queue=[];save();renderQueue();renderNow();pub()};
+$('bEndBg').onclick=()=>{const b=$('bEndBg');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro? Tocá otra vez para terminar';b.classList.add('hot');clearTimeout(b._t);b._t=setTimeout(()=>{delete b.dataset.sure;b.textContent='Terminar el bingo';b.classList.remove('hot')},4000);return}
+ clearTimeout(b._t);delete b.dataset.sure;b.textContent='Terminar el bingo';b.classList.remove('hot');if(isRemote()&&!cur)return cmd('endbingo');endBingo()};
 $('bRev').onclick=()=>{if(isRemote()&&!cur)return cmd('rev');if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
 // «+15 s»: si lo están cantando mucho, le suma 15 segundos (se puede tocar varias veces)
 $('bKeep').onclick=()=>{if(isRemote()&&!cur)return cmd('keep');const c=cur;if(!c?.bingo||c.mode!=='sing'||!c.eng)return;
@@ -724,16 +729,21 @@ const COUNT=5;
 const stopCur=()=>{if(!cur)return;clearTimeout(cur.tm);try{cur.eng?.stop()}catch(e){}};
 // campanita de bingo entre tema y tema: suena mientras Spotify carga el siguiente, no atrasa nada
 /* sonido del bingo entre tema y tema: suena mientras Spotify carga el siguiente, no atrasa nada. Con «Voces: no» no suena */
-const bgSnd=force=>{const a=VOZ[S.vozBg];if(!a||(!S.voz&&!force))return;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
+/* latido: dos golpes graves y suaves (lub-dub) que se repiten mientras Spotify carga el tema */
+let AC=null;const thump=(t,v)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(45,t+.16);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.25)};
+const beat1=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume?.();const t=AC.currentTime+.02,v=Math.max(.25,S.vol/100)*.9;thump(t,v);thump(t+.24,v*.7)}catch(e){}};
+const beatRun=me=>{if(S.vozBg!=='latido')return;let n=0;const go=()=>{if(cur!==me||me.mode!=='count'||n++>12)return;beat1();setTimeout(go,850)};go()};
+const bgSnd=force=>{if(S.vozBg==='latido'){if(force)beat1();return}const a=VOZ[S.vozBg];if(!a||(!S.voz&&!force))return;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
 const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bfStop();bfRender()}
  if(cur){stopCur();if(cur.mode==='sing')S.done.push(cur.bingo?{...cur.it,bingo:true}:cur.it)}
  const it=S.queue[0];
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const bg=BINGO(),wait=bg?0:COUNT;if(bg)bgSnd();
+ const bg=BINGO(),wait=bg?0:COUNT;if(bg&&S.vozBg!=='latido')bgSnd();
  const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+wait*1000,userPaused:false,started:false,bg:bgPick(it),bingo:bg,n:bg?S.done.filter(x=>x.bingo).length+1:0,reveal:false};
- renderQueue();renderNow();pub();if(!bg)voz('a');
+ renderQueue();renderNow();pub();if(!bg)voz('a');else beatRun(me);
  const prep=(async()=>{const p=parseLyr(await getLyr(it));if(cur!==me)return;
   if(!p.L.length)Object.assign(p,{sync:false,L:[{t:null,x:'No encontré la letra de esta canción.'},{t:null,x:'¡A cantar de memoria!'}]});
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
@@ -770,7 +780,7 @@ addEventListener('keydown',e=>{if(ed||e.target.closest('input,select,textarea')|
 
 const renderLine=()=>{if(!cur||cur.mode!=='sing')return;const c=cur.L[cur.i],n=cur.L[cur.i+1];
  $('nLine').innerHTML=`<b>${esc(c?.x||(cur.i<0?'♪ Intro…':'♪'))}</b><span>${esc(n?.x||'')}</span>`};
-const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='sing';
+const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='sing';$('bEndBg').disabled=!(c||S.queue.length||(isRemote()&&RN?.mode));
  ['bPause','bRestart'].forEach(id=>$(id).disabled=!sing);$('bStop').disabled=!c;
  $('bStop').textContent=c?.mode==='end'?'Cerrar':c?.mode==='count'?'Cancelar':'Terminar';
  $('bPause').textContent=sing&&c.userPaused?'Seguir':'Pausa';
@@ -905,7 +915,7 @@ const cmd=async c=>{if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd
 const onMsg=async d=>{if(!d||d.from===DEV)return;
  if(d.t==='q'&&d.v>ROOM.ver){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)&&d.bgD!==S.bgD){S.bgD=d.bgD;S.bgV=d.bgV;bgCardsShow()}save();applying=false;renderQueue();renderNow();pub()}
  else if(d.t==='now'){RN=d.now;if(isRemote())renderNow()}
- else if(d.t==='cmd'&&d.v>T0&&!isRemote()&&spOn()){if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}else if(d.c==='rev')$('bRev').onclick();else if(d.c==='keep')$('bKeep').onclick();else if(d.c==='pause')$('bPause').onclick()}};
+ else if(d.t==='cmd'&&d.v>T0&&!isRemote()&&spOn()){if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}else if(d.c==='rev')$('bRev').onclick();else if(d.c==='keep')$('bKeep').onclick();else if(d.c==='pause')$('bPause').onclick();else if(d.c==='endbingo')endBingo()}};
 const listen=()=>{ROOM.es?.close();if(!ROOM.code)return;
  const es=ROOM.es=new EventSource(`https://ntfy.sh/${topic()}/sse?since=12h`);
  es.onmessage=async e=>{try{const m=JSON.parse(e.data);if(m.event&&m.event!=='message')return;onMsg(await unpack(m.message||''))}catch(err){}}};
