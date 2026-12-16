@@ -36,6 +36,8 @@ h1,h2{font-family:Poppins,sans-serif;font-weight:800;margin:0;line-height:1.05;l
 #cWho{font-size:clamp(56px,10vw,160px);color:#fff}
 #cSong{font-size:clamp(22px,2.8vw,44px);color:var(--mute);margin-top:1vh;font-weight:500}
 #cNum{font:800 clamp(90px,17vw,260px)/1 Poppins,sans-serif;color:var(--lem);margin-top:3vh}
+#cNum.wait{animation:cPulse 1.1s ease-in-out infinite}
+@keyframes cPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.1);opacity:.75}}
 .small{font-size:clamp(14px,1.5vw,24px);color:var(--pink);letter-spacing:.5em;font-weight:600;text-transform:uppercase}
 /* letra */
 #s{justify-content:space-between}
@@ -101,7 +103,7 @@ body:not(.sing) #sQr{display:none}
 <div class="v on" id="idle"><div class="logo">Frambu's<span>THE KARABINGO DISCO BALL</span><img class="tw" src="deco/brillo.webp" alt="" aria-hidden="true" style="left:97%;top:14%;--d:.4s;animation-duration:3.6s"><img class="tw" src="deco/brillo-chico.webp" alt="" aria-hidden="true" style="left:3%;top:78%;--d:2s;--w:.45em;animation-duration:4.2s"></div><div class="sub" id="iSub">¡Anotate para cantar!</div><div id="iQr" hidden><div class="q"></div><p>Escaneá y pedí tu cartón<small>Uno por persona · se abre en el celu</small></p></div><div class="next" id="iNext"></div></div>
 <div id="clip" hidden><span id="clipT"></span><div><i id="clipB"></i></div></div>
 <div id="sQr" hidden><div class="q"></div><span>Pedí tu<br>cartón</span></div>
-<div class="v" id="count"><div class="small">Ahora canta</div><h1 id="cWho"></h1><div id="cSong"></div><div id="cNum"></div></div>
+<div class="v" id="count"><div class="small" id="cTop">Ahora canta</div><h1 id="cWho"></h1><div id="cSong"></div><div id="cNum"></div></div>
 <div class="v" id="s">
  <div id="sTop"><div id="sWho"></div><div class="r" id="sNext"></div></div>
  <div id="ly"></div>
@@ -141,7 +143,7 @@ const show=()=>{document.documentElement.style.setProperty('--fs',(st.size||100)
  ['idle','count','s','end'].forEach(v=>$(v).classList.toggle('on',v===(st.mode==='sing'?'s':st.mode)));
  if(st.mode!=='sing')$('paused').style.display='none';
  if(st.mode==='idle'){$('iSub').textContent=st.bingo?(st.over?'¡Terminó el bingo!':'Bingo musical · ¡Preparen sus cartones!'):'¡Anotate para cantar!';$('iNext').innerHTML=st.bingo?'':nextList(st.next||[],'Sigue')}
- if(st.mode==='count'){$('cWho').textContent=st.who||st.title;$('cSong').textContent=st.who?`${st.title} · ${st.artist}`:st.artist}
+ if(st.mode==='count'){$('cTop').textContent=st.bingo?'Bingo musical':'Ahora canta';if(st.bingo){$('cWho').textContent='Tema '+(st.n||'');$('cSong').textContent='¿La tenés en tu cartón?'}else{$('cWho').textContent=st.who||st.title;$('cSong').textContent=st.who?`${st.title} · ${st.artist}`:st.artist}}
  if(st.mode==='sing'){$('sWho').innerHTML=st.who?`Canta <b>${esc(st.who)}</b> · ${esc(st.title)}`:`<b>${esc(st.title)}</b> · ${esc(st.artist)}`;
   if(st.bingo)$('sWho').innerHTML=st.title?`<b>${esc(st.title)}</b> · ${esc(st.artist)}`:`Tema <b>${st.n||''}</b> · ¿La tenés en tu cartón?`;
   $('sNext').innerHTML=!st.bingo&&st.next?.length?`Sigue: <b>${esc(st.next[0])}</b>`:'';$('s').classList.toggle('plain',!st.sync);lastKey=''}
@@ -152,7 +154,7 @@ const lines=(a,b,c,d,gap)=>{const k=[a,b,c,d,gap].join('|');if(k===lastKey)retur
  $('ly').innerHTML=`<div class="ln lp">${esc(a)}</div><div id="cd"></div><div class="ln lc${gap?' gap':''}" id="cur">${String(b||'').split(/(\s+)/).map(w=>/^\s+$/.test(w)?w:w?`<span class="w">${esc(w)}</span>`:'').join('')}</div><div class="ln ln2">${esc(c)}</div><div class="ln ln3">${esc(d)}</div>`};
 const frame=()=>{requestAnimationFrame(frame);
  {const on=st.bingo&&st.mode==='sing'&&st.cE>0;$('clip').hidden=!on;if(on){const left=Math.max(0,Math.min(st.cE-now(),tm.wl!=null?tm.wl-(Date.now()-tm.at)/1000:1e9)),tot=Math.max(1,st.cE-(st.cF||0));$('clipB').style.width=(left/tot*100).toFixed(1)+'%';$('clipT').textContent='Pasa sola en '+Math.ceil(left)+' s'}}
- if(st.mode==='count'){const s=Math.ceil(((st.endsAt||0)-Date.now())/1000);$('cNum').textContent=s>0?s:'¡Ya!';return}
+ if(st.mode==='count'){const s=Math.ceil(((st.endsAt||0)-Date.now())/1000),t=st.bingo?'♪':s>0?s:'¡Ya!';if($('cNum').textContent!==String(t))$('cNum').textContent=t;$('cNum').classList.toggle('wait',st.bingo||s<=0);return}
  if(st.mode!=='sing')return;const L=st.L||[];
  if(!st.sync){const i=tm.i??st.i??0;lines(L[i-1]?.x||'',L[i]?.x||'',L[i+1]?.x||'',L[i+2]?.x||'',false);return}
  const t=now();let i=-1;for(let j=0;j<L.length;j++){if(L[j].t<=t)i=j;else break}

@@ -266,7 +266,8 @@ body:not(.bingo) .b-only{display:none!important}
     <h4>Voz de la presentadora</h4>
     <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» de arriba las apagás y quedan solo los aplausos.</p>
     <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
-    <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button></div>
+    <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="hit">«Hit it!»</option><option value="next">«Next, honey!»</option><option value="no">Ninguno</option></select>
+    <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button><button class="sm" id="vozT3">Escuchar el del bingo</button></div>
    </section>
    <section id="fBox">
     <h4>Fondos de la tele</h4>
@@ -424,7 +425,8 @@ const spInit=async()=>{const qs=new URLSearchParams(location.search);
    // Spotify a veces manda primero el estado del tema anterior (otra posición, pausado): si no es el tema que pedimos, lo ignoramos
    const tr=x.track_window?.current_track,want=sp.want;if(want&&tr&&tr.uri!==want&&tr.linked_from?.uri!==want)return;
    sp.pos=x.position;sp.at=performance.now();sp.paused=x.paused;
-   if(cur&&cur.eng?.kind==='sp'&&cur.mode==='sing'){if(x.position>0)cur.started=true;
+   if(cur&&cur.eng?.kind==='sp'&&!x.paused&&x.position>0)cur.started=true;
+   if(cur&&cur.eng?.kind==='sp'&&cur.mode==='sing'){
     if(cur.started&&x.paused&&x.position===0&&!cur.userPaused)finish();else pubT()}});
   ['initialization_error','authentication_error','account_error','playback_error'].forEach(ev=>pl.addListener(ev,({message})=>spStatus(ev==='account_error'?'Hace falta Spotify Premium.':ev==='initialization_error'?'Este navegador no puede reproducir Spotify. Probá con Chrome en la compu.':ev==='authentication_error'?'Se venció la conexión: tocá Desconectar y volvé a conectar.':'Spotify: '+message)));
   pl.connect()};
@@ -543,15 +545,16 @@ const fClean=async id=>{if(!id.startsWith('u:')||FS.groups.some(g=>g.items.inclu
 fRender();$('cfg').addEventListener('toggle',()=>{if($('cfg').open)fRender()});
 
 /* ---------- voz de la presentadora ---------- */
-const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3'),sashay:new Audio('voces/final-sashay.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
+const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3'),sashay:new Audio('voces/final-sashay.mp3'),hit:new Audio('voces/bingo-hit.mp3'),next:new Audio('voces/bingo-next.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
 if(!S.vozFin)S.vozFin='rupaul';$('vozFin').value=S.vozFin;$('vozFin').onchange=e=>{S.vozFin=e.target.value;save()};
+if(!S.vozBg)S.vozBg='hit';$('vozBg').value=S.vozBg;$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();bgSnd(true)};
 if(S.voz===undefined)S.voz=true;
 const vozShow=()=>{$('vozBtn').textContent='Voces: '+(S.voz?'sí':'no');$('vozBtn').setAttribute('aria-pressed',S.voz)};vozShow();
 $('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
 const autoShow=()=>{$('autoBtn').textContent='Siguiente: '+(S.auto?'solo':'a mano');$('autoBtn').setAttribute('aria-pressed',!!S.auto)};autoShow();
 $('autoBtn').onclick=()=>{S.auto=!S.auto;save();autoShow();if(!S.auto&&cur?.autoT){clearTimeout(cur.autoT);cur.autoT=0}renderNow()};
 const voz=(k,force)=>{const a=(S.voz||force)?VOZ[k==='f'?S.vozFin:k]:VOZ.ap;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
-$('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);
+$('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);$('vozT3').onclick=()=>bgSnd(true);
 
 /* ---------- modo bingo ---------- */
 if(!S.modo)S.modo='karaoke';if(S.bgDur===undefined)S.bgDur='auto';if(S.bgMin===undefined)S.bgMin='20';if(S.bgFrom===undefined||S.bgFrom==='0.3')S.bgFrom='coro';
@@ -604,9 +607,10 @@ let QRSVG='';
 const cartonBase=()=>location.origin+location.pathname.replace(/[^/]*$/,'')+'carton.html#d=';
 const bgCardsShow=async()=>{if(!S.bgD){$('bgCards').hidden=true;QRSVG='';return}
  $('bgCards').hidden=false;$('bgQrTv').checked=S.qrTv!==false;
- try{await qrLib();const q=qrcode(0,'L');q.addData(cartonBase()+S.bgD);q.make();QRSVG=q.createSvgTag({cellSize:3,margin:2});$('bgQr').innerHTML=QRSVG}catch(e){$('bgQr').textContent='No pude armar el QR.'}
+ try{await qrLib();const q=qrcode(0,'L');q.addData(cartonBase()+S.bgD);q.make();QRSVG=q.createSvgTag({cellSize:5,margin:2});$('bgQr').innerHTML=QRSVG}catch(e){$('bgQr').textContent='No pude armar el QR.'}
  pub()};
 $('bgQrTv').onchange=e=>{S.qrTv=e.target.checked;save();pub()};
+if(!S.qrTvV2){S.qrTv=false;S.qrTvV2=1;save()}
 $('bgPrint').onclick=()=>{if(!S.bgD)return;const n=Math.max(1,Math.min(400,+$('bgN').value||20));window.open(cartonBase()+S.bgD+'&print='+n,'_blank')};
 const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').replace(/^.*?(karabingo|fiesta)\s*/i,'').trim();
  try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
@@ -716,16 +720,15 @@ let cur=null,INIT=0;// {it,mode:'count'|'sing'|'end',eng,L,sync,i,off,endsAt}
 const COUNT=5;
 const stopCur=()=>{if(!cur)return;clearTimeout(cur.tm);try{cur.eng?.stop()}catch(e){}};
 // campanita de bingo entre tema y tema: suena mientras Spotify carga el siguiente, no atrasa nada
-let AC=null;const chime=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t0=AC.currentTime+.02,v=Math.max(.15,S.vol/100)*.35;
- [[784,0],[988,.13],[1319,.26]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;
-  g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(v,t0+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.9);o.connect(g).connect(AC.destination);o.start(t0+d);o.stop(t0+d+1)})}catch(e){}};
+/* sonido del bingo entre tema y tema: suena mientras Spotify carga el siguiente, no atrasa nada. Con «Voces: no» no suena */
+const bgSnd=force=>{const a=VOZ[S.vozBg];if(!a||(!S.voz&&!force))return;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
 const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bfStop();bfRender()}
  if(cur){stopCur();if(cur.mode==='sing')S.done.push(cur.bingo?{...cur.it,bingo:true}:cur.it)}
  const it=S.queue[0];
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const bg=BINGO(),wait=bg?0:COUNT;if(bg)chime();
+ const bg=BINGO(),wait=bg?0:COUNT;if(bg)bgSnd();
  const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+wait*1000,userPaused:false,started:false,bg:bgPick(it),bingo:bg,n:bg?S.done.filter(x=>x.bingo).length+1:0,reveal:false};
  renderQueue();renderNow();pub();if(!bg)voz('a');
  const prep=(async()=>{const p=parseLyr(await getLyr(it));if(cur!==me)return;
@@ -735,6 +738,8 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bf
  if(cur!==me||!me.eng)return;
  let from=0;if(bg){const cs=S.bf?.[it.uri]!=null&&S.bgFrom!=='0'?{from:S.bf[it.uri]}:bgStart(me.sync?me.L:[],it.dur||0);from=it.dur?Math.min(cs.from,Math.max(0,it.dur-45)):cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+25));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
  try{me.eng.vol(S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
+ // esperar a que Spotify de verdad empiece a sonar (así la letra no arranca antes que la música)
+ if(me.eng.kind==='sp'){const t0=performance.now();while(cur===me&&!me.started&&performance.now()-t0<6000)await new Promise(r=>setTimeout(r,80))}
  if(cur!==me)return;me.mode='sing';me.w0=performance.now();me.wp=0;renderNow();pub();
  if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};// adelanta la letra del que sigue
 const AUTO_WAIT=8;
@@ -876,13 +881,13 @@ const pack=async o=>{const cs=new Blob([JSON.stringify(o)]).stream().pipeThrough
 const unpack=async str=>{if(!str.startsWith('fk1:'))return null;const b=Uint8Array.from(atob(str.slice(4)),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text())};
 const send=async o=>{if(!ROOM.code)return;try{await fetch('https://ntfy.sh/'+topic(),{method:'POST',body:await pack({...o,v:Date.now(),from:DEV})})}catch(e){}};
 const slim=x=>({id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
-const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:S.done.slice(-10).map(slim)})};
+const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:S.done.slice(-10).map(slim),...(isRemote()?{}:{bgD:S.bgD||''})})};
 const syncQ=()=>{if(!ROOM.code||applying)return;clearTimeout(syncQ.t);syncQ.t=setTimeout(sendQ,250)};
 let lastNow='';
 const pubNow=()=>{if(!ROOM.code||isRemote())return;const n=cur?{mode:cur.mode,who:cur.it.who,title:cur.it.title,artist:cur.it.artist}:{};const k=JSON.stringify(n);if(k===lastNow)return;lastNow=k;send({t:'now',now:n})};
 const cmd=async c=>{if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd',c});$('nState').textContent='Enviado a la compu…'};
 const onMsg=async d=>{if(!d||d.from===DEV)return;
- if(d.t==='q'&&d.v>ROOM.ver){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);save();applying=false;renderQueue();renderNow();pub()}
+ if(d.t==='q'&&d.v>ROOM.ver){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(isRemote()&&d.bgD!==undefined&&d.bgD!==S.bgD){S.bgD=d.bgD;bgCardsShow()}save();applying=false;renderQueue();renderNow();pub()}
  else if(d.t==='now'){RN=d.now;if(isRemote())renderNow()}
  else if(d.t==='cmd'&&d.v>T0&&!isRemote()&&spOn()){if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}}};
 const listen=()=>{ROOM.es?.close();if(!ROOM.code)return;
