@@ -108,8 +108,9 @@ const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.im
  const winShow=()=>{$('win').hidden=!full();if(S.name&&!$('wName').value)$('wName').value=S.name};
  $('wGo').onclick=async()=>{const name=$('wName').value.trim();if(!name){$('wName').focus();$('wMsg').textContent='Poné tu nombre así sabe quién ganó.';return}
   S.name=name;save();$('wGo').disabled=true;$('wMsg').textContent='Avisando…';
-  try{await fetch('https://ntfy.sh/'+topic,{method:'POST',body:JSON.stringify({t:'bingo',name,m:S.m.map(i=>IX[i]).filter(x=>x>=0),need:real.length,at:Date.now()})});$('wMsg').textContent='¡Listo! Ya le llegó a la anfitriona. Mirá la tele.'}
-  catch(e){$('wMsg').textContent='No pude avisar (¿sin internet?). ¡Gritá BINGO!'}
+  const body=JSON.stringify({t:'bingo',name,m:S.m.map(i=>IX[i]).filter(x=>x>=0),need:real.length,at:Date.now()});let ok=false;
+  for(let k=0;k<4&&!ok;k++){try{ok=(await fetch('https://ntfy.sh/'+topic,{method:'POST',body})).ok}catch(e){}if(!ok)await new Promise(r=>setTimeout(r,1500*(k+1)))}
+  $('wMsg').textContent=ok?'¡Listo! Ya le llegó a la anfitriona. Mirá la tele.':'No pude avisar (¿sin internet?). ¡Gritá BINGO!'
   setTimeout(()=>{$('wGo').disabled=false},8000)};
  const draw=()=>{winShow();$('card').innerHTML=C.map((x,i)=>x?`<button class="cell${S.m.includes(i)?' on':''}" data-i="${i}" aria-pressed="${S.m.includes(i)}">${esc(x[0])}${x[1]?`<em>${esc(x[1])}</em>`:''}</button>`:'<div class="cell free">★<br>LIBRE</div>').join('')};
  $('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;S.m=S.m.includes(i)?S.m.filter(x=>x!==i):[...S.m,i];save();draw()};
