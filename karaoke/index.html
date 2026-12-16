@@ -266,7 +266,7 @@ body:not(.bingo) .b-only{display:none!important}
     <h4>Voz de la presentadora</h4>
     <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» de arriba las apagás y quedan solo los aplausos.</p>
     <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
-    <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option><option value="no">Ninguno</option></select>
+    <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
     <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button><button class="sm" id="vozT3">Escuchar el del bingo</button></div>
    </section>
    <section id="fBox">
@@ -547,7 +547,7 @@ fRender();$('cfg').addEventListener('toggle',()=>{if($('cfg').open)fRender()});
 /* ---------- voz de la presentadora ---------- */
 const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3'),sashay:new Audio('voces/final-sashay.mp3'),hit:new Audio('voces/bingo-hit.mp3'),next:new Audio('voces/bingo-next.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
 if(!S.vozFin)S.vozFin='rupaul';$('vozFin').value=S.vozFin;$('vozFin').onchange=e=>{S.vozFin=e.target.value;save()};
-if(!S.vozBgV2){S.vozBg='next';S.vozBgV2=1}$('vozBg').value=S.vozBg;$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();bgSnd(true)};
+if(!S.vozBgV3){S.vozBg='no';S.vozBgV3=1}$('vozBg').value=S.vozBg;$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();bgSnd(true)};
 if(S.voz===undefined)S.voz=true;
 const vozShow=()=>{$('vozBtn').textContent='Voces: '+(S.voz?'sí':'no');$('vozBtn').setAttribute('aria-pressed',S.voz)};vozShow();
 $('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
