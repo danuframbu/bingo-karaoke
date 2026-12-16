@@ -29,6 +29,12 @@ h1{font-size:18px;margin:16px 0 4px;font-weight:700}
 .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 button{font:700 14px Poppins,sans-serif;border-radius:999px;border:1px solid var(--line);background:#40102a;color:var(--ink);padding:10px 18px;min-height:44px;cursor:pointer}
 .err{padding:40px 10px;text-align:center}
+#win{margin-top:14px;background:rgba(38,4,18,.85);border:2px solid var(--lem);border-radius:18px;padding:14px;text-align:center}
+#win b{display:block;font:800 30px/1 Poppins,sans-serif;color:var(--lem);letter-spacing:.04em}
+#win input{font:600 16px Poppins,sans-serif;border-radius:12px;border:1px solid var(--line);background:#fff;color:#1a0010;padding:10px 12px;width:100%;margin:10px 0 0}
+#win .go{background:var(--lem);color:#1a0010;border-color:var(--lem);font-size:18px;width:100%;margin-top:10px;animation:pl 1s ease-in-out infinite}
+@keyframes pl{50%{transform:scale(1.04)}}
+#win p{margin:8px 0 0;color:var(--mute);font-size:13px}
 /* impresión: 4 por hoja */
 .sheet{display:none}
 @media print{
@@ -57,6 +63,7 @@ button{font:700 14px Poppins,sans-serif;border-radius:999px;border:1px solid var
   <h1 id="ttl">Tu cartón</h1>
   <p class="note">Cuando suene un tema que tenés, tocalo para marcarlo. Si completás el cartón, ¡gritá BINGO!</p>
   <div class="card" id="card"></div>
+  <div id="win" hidden><b>¡BINGO!</b><p>¡Completaste el cartón! Avisale a la anfitriona:</p><input id="wName" placeholder="Tu nombre" maxlength="24" autocomplete="given-name"><button class="go" id="wGo">¡Cantar BINGO!</button><p id="wMsg"></p></div>
   <div class="row"><button id="clr">Borrar marcas</button></div>
  </div>
  <p class="err" id="bad" hidden>Este link de cartón no funciona. Pedile a la anfitriona que vuelva a mostrar el QR.</p>
@@ -71,6 +78,7 @@ const inflate=async u8=>new TextDecoder().decode(await new Response(new Blob([u8
 // número al azar con semilla (mulberry32)
 const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const pick=(n,seed)=>{const r=rng(seed);const a=[...Array(n).keys()];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,Math.min(24,n))};
+const ixOf=(D,seed)=>{const ix=pick(D.t.length,seed);ix.splice(12,0,-1);return ix};// índice de cada casillero en la lista de temas (-1 = libre)
 const cellsOf=(D,seed)=>{const ix=pick(D.t.length,seed);const c=ix.map(i=>D.t[i]);c.splice(12,0,null);while(c.length<25)c.push(['','']);return c};
 const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 (async()=>{
@@ -94,7 +102,16 @@ const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.im
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(S))}catch(e){}};save();
  const C=cellsOf(D,S.seed);
  $('ttl').textContent=D.n?`Tu cartón · ${D.n}`:'Tu cartón';
- const draw=()=>{$('card').innerHTML=C.map((x,i)=>x?`<button class="cell${S.m.includes(i)?' on':''}" data-i="${i}" aria-pressed="${S.m.includes(i)}">${esc(x[0])}${x[1]?`<em>${esc(x[1])}</em>`:''}</button>`:'<div class="cell free">★<br>LIBRE</div>').join('')};
+ const IX=ixOf(D,S.seed),real=C.map((x,i)=>x&&x[0]?i:-1).filter(i=>i>=0&&i!==12);
+ const topic='frambu-bingo-'+hash(q.get('d'));
+ const full=()=>real.every(i=>S.m.includes(i));
+ const winShow=()=>{$('win').hidden=!full();if(S.name&&!$('wName').value)$('wName').value=S.name};
+ $('wGo').onclick=async()=>{const name=$('wName').value.trim();if(!name){$('wName').focus();$('wMsg').textContent='Poné tu nombre así sabe quién ganó.';return}
+  S.name=name;save();$('wGo').disabled=true;$('wMsg').textContent='Avisando…';
+  try{await fetch('https://ntfy.sh/'+topic,{method:'POST',body:JSON.stringify({t:'bingo',name,m:S.m.map(i=>IX[i]).filter(x=>x>=0),need:real.length,at:Date.now()})});$('wMsg').textContent='¡Listo! Ya le llegó a la anfitriona. Mirá la tele.'}
+  catch(e){$('wMsg').textContent='No pude avisar (¿sin internet?). ¡Gritá BINGO!'}
+  setTimeout(()=>{$('wGo').disabled=false},8000)};
+ const draw=()=>{winShow();$('card').innerHTML=C.map((x,i)=>x?`<button class="cell${S.m.includes(i)?' on':''}" data-i="${i}" aria-pressed="${S.m.includes(i)}">${esc(x[0])}${x[1]?`<em>${esc(x[1])}</em>`:''}</button>`:'<div class="cell free">★<br>LIBRE</div>').join('')};
  $('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;S.m=S.m.includes(i)?S.m.filter(x=>x!==i):[...S.m,i];save();draw()};
  $('clr').onclick=()=>{if(confirm('¿Borrar todas tus marcas?')){S.m=[];save();draw()}};
  draw();$('ok').hidden=false})();
