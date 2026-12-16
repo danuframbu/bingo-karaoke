@@ -188,7 +188,7 @@ body:not(.bingo) .b-only{display:none!important}
 
   <section class="box b-only" id="bingoBox">
    <h3>Bingo musical</h3>
-   <p class="note" style="margin-top:0">Elegí la fiesta y tocá «Preparar el bingo»: aparece el QR para que cada uno saque su cartón. Después, con «Siguiente tema», los temas pasan mezclados y solos. En la tele no aparecen nombres y el título queda oculto hasta que toques «Mostrar el tema». La letra se ve igual, para acompañar.</p>
+   <p class="note" style="margin-top:0">Elegí la fiesta y tocá «Preparar el bingo»: aparece el QR para que cada uno saque su cartón. Después, con «Empezar el bingo», los temas pasan mezclados y solos. En la tele no aparecen nombres y el título queda oculto hasta que toques «Mostrar el tema». La letra se ve igual, para acompañar.</p>
    <label class="lbl" for="bgPl">Fiesta</label>
    <select id="bgPl"></select>
    <label class="lbl" for="bgDur">Cuánto suena cada tema</label>
@@ -611,7 +611,7 @@ const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').repla
  try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
  T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
- $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Siguiente tema» arriba para arrancar.`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
+ $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo» arriba.`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
 window.__bingoLoad=bingoLoad;
 const GAP=1.5;
 // Dónde arranca cada tema en el bingo: busca el estribillo con la letra sincronizada (las líneas que más se repiten)
@@ -760,10 +760,10 @@ const renderNow=()=>{try{pubNow()}catch(e){}const c=cur;const sing=c?.mode==='si
  $('bStop').textContent=c?.mode==='end'?'Cerrar':c?.mode==='count'?'Cancelar':'Terminar';
  $('bPause').textContent=sing&&c.userPaused?'Seguir':'Pausa';
  $('lBox').hidden=!(sing&&!c.sync);offShow();fShow();
- $('bNext').textContent=BINGO()?'Siguiente tema':c&&c.mode!=='end'?'Pasar al siguiente':'Que cante el siguiente';
+ $('bNext').textContent=BINGO()?(!c&&!S.done.some(x=>x.bingo)?'Empezar el bingo':'Siguiente tema'):c&&c.mode!=='end'?'Pasar al siguiente':'Que cante el siguiente';
  if(!c&&isRemote()&&RN&&RN.mode){$('nState').textContent=RN.mode==='count'?'Preparándose… (en la compu)':RN.mode==='end'?'Terminó':'Cantando ahora (en la compu)';$('nWho').textContent=RN.who||RN.title;$('nSong').textContent=`${RN.title} · ${RN.artist}`;$('nBar').style.width='0';$('nT').textContent=$('nD').textContent='';say('La letra se ve en la tele.');$('bStop').disabled=false;$('bStop').textContent='Terminar';$('bNext').textContent='Que cante el siguiente';return}
  if(!c&&BINGO()){$('bRev').disabled=true;$('nState').textContent='Bingo';$('nWho').textContent=S.queue.length?`Quedan ${S.queue.length} temas`:'Bingo musical';
-  $('nSong').textContent=S.queue.length?'Tocá «Siguiente tema» para seguir.':'Elegí la fiesta abajo y tocá «Preparar el bingo».';$('bNext').textContent='Siguiente tema';
+  const ini=!S.done.some(x=>x.bingo);$('nSong').textContent=S.queue.length?(ini?'Cuando todos tengan su cartón, tocá «Empezar el bingo».':'Tocá «Siguiente tema» para seguir.'):'Elegí la fiesta abajo y tocá «Preparar el bingo».';$('bNext').textContent=ini?'Empezar el bingo':'Siguiente tema';
   $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
  if(!c){$('bRev').disabled=true;$('nState').textContent='Nadie cantando';const q=S.queue[0];$('nWho').textContent=q?`Sigue: ${q.who}`:'¡Anotá a la primera persona!';
   $('nSong').textContent=q?`${q.title} · ${q.artist}`:'Cuando haya gente en la fila, tocá «Que cante el siguiente».';
