@@ -59,7 +59,10 @@ main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .q .acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:end}
 .q .acts button{min-height:36px;min-width:36px;padding:4px 10px;font-size:14px;background:var(--bg)}
 .q .acts button.go{background:var(--lem)}
-.q li{grid-template-columns:auto minmax(0,1fr)}.q .acts{grid-column:1/-1;justify-content:flex-start}
+.bfl{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.bfl li{background:var(--pan2);border-radius:14px;padding:8px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}.bfl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bfl em{font-style:normal;color:var(--mute);font-size:14px}.bfl em.m{color:var(--lem)}.bfl .acts{display:flex;gap:4px;flex-wrap:wrap}.bfl .acts button{min-height:34px;min-width:34px;padding:4px 10px;font-size:14px;background:rgba(10,0,5,.6)}.bfl .acts button.on{background:var(--lem);color:#1a0010}
+.q li{grid-template-columns:auto minmax(0,1fr) auto;cursor:pointer}.q li::before{grid-row:1;grid-column:1}.q li>div:first-child{grid-row:1;grid-column:2}.q li::after{content:'⋯';color:var(--mute);font-size:20px;padding:0 4px;grid-row:1;grid-column:3}.q li.open::after{content:'×'}
+.q .acts{grid-column:1/-1;justify-content:flex-start;display:none}.q li.open .acts{display:flex}
+.q li b,.q li em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q li.open b,.q li.open em{white-space:normal}
 .done li{opacity:.8}
 .done li::before{content:"✓";color:var(--ok)}
 .empty{color:var(--mute);margin:0}
@@ -196,7 +199,11 @@ body:not(.bingo) .b-only{display:none!important}
    <label class="lbl" for="bgFrom">Desde dónde</label>
    <select id="bgFrom"><option value="coro">Un poco antes del estribillo, y que lo termine</option><option value="voz">Desde donde empieza a cantar (sin la intro)</option><option value="0">Desde el principio</option></select>
    <p class="note" style="margin-top:4px">Para encontrar el estribillo uso la letra sincronizada. Si un tema no la tiene, arranca cerca del 30%.</p>
-   <div class="row"><button class="go" id="bgGo">Preparar el bingo</button></div>
+   <div class="row"><button class="go" id="bgGo">Preparar el bingo</button><button class="sm" id="bfRev">Revisar dónde arranca cada tema</button></div>
+   <div id="bfBox" hidden>
+    <p class="note" id="bfMsg"></p>
+    <ol class="bfl" id="bfList"></ol>
+   </div>
    <p class="note" id="bgMsg"></p>
    <div id="bgCards" hidden>
     <h4 style="margin:16px 0 4px">Cartones</h4>
@@ -226,13 +233,15 @@ body:not(.bingo) .b-only{display:none!important}
   <section class="box">
    <h3><span class="k-only">Fila</span><span class="b-only">Próximos temas</span></h3>
    <ol class="q" id="queue"></ol>
+   <p class="note" id="qTip" hidden style="margin-top:6px">Tocá a alguien para cantar ya, cambiarlo de lugar, ver la letra o sacarlo.</p>
+   <div class="row" id="qRow" hidden><button class="sm" id="bQClear">Vaciar la fila</button></div>
    <p class="empty" id="qEmpty">Todavía no hay nadie anotado.</p>
   </section>
   <section class="box">
    <h3><span class="k-only">Ya cantaron</span><span class="b-only">Ya salieron</span></h3>
    <ol class="q done" id="done"></ol>
    <p class="empty" id="dEmpty">Nadie todavía.</p>
-   <div class="row" id="dRow" hidden><button class="sm" id="bClear">Borrar la lista</button></div>
+   <div class="row" id="dRow" hidden><button class="sm" id="bClear">Borrar «Ya cantaron»</button></div>
   </section>
   <details class="box" id="cfg">
    <summary>Configuración</summary>
@@ -281,6 +290,7 @@ body:not(.bingo) .b-only{display:none!important}
  <div class="in">
   <div class="top"><div><small class="note" id="edSrc"></small><h2 id="edT"></h2><div class="note" id="edA" style="margin:0"></div></div>
    <div class="row" style="margin:0"><button class="go" id="edSave">Guardar</button><button id="edX">Cerrar</button></div></div>
+  <div class="row" id="edBfRow" style="align-items:center;margin:6px 0 10px"><span class="note" style="margin:0">Arranque en el bingo: <b id="edBf" style="color:var(--lem)"></b></span><button class="sm" id="edBfMark" title="Escuchala (paso 2 o 3) y tocá acá justo donde querés que arranque en el bingo">Marcar donde está sonando</button><button class="sm" id="edBfAuto" hidden>Volver a automático</button></div>
   <div class="tabs" role="tablist">
    <button role="tab" id="tb1" aria-selected="true">1 · Texto</button>
    <button role="tab" id="tb2" aria-selected="false">2 · Sincronizar</button>
@@ -493,7 +503,7 @@ const fGroup=id=>FS.groups.find(g=>g.id===id)||FS.groups.find(g=>g.id===FS.def)|
 const fMsg=i=>i?{id:i.id,kind:i.kind,src:i.src,mag:true}:null;// todo en magenta, siempre
 const fRot={};let lastBg=null;
 bgPick=it=>{const g=fGroup(FS.byPl[it?.pl||S.pl]||FS.def);const L=(g?.items||[]).map(fInfo).filter(Boolean);if(!L.length)return lastBg=null;
- const n=fRot[g.id]=((fRot[g.id]??-1)+1)%L.length;return lastBg=fMsg(L[n])};
+ const n=fRot[g.id]=((fRot[g.id]??0)+1)%L.length;/* arranca en el 2.º: el 1.º (la foto del salón) queda para la espera */return lastBg=fMsg(L[n])};
 bgNow=()=>{if(cur?.bg)return fMsg(fInfo(cur.bg.id))||cur.bg;if(lastBg)return fMsg(fInfo(lastBg.id))||lastBg;const g=fGroup(FS.byPl[S.pl]||FS.def);return fMsg(fInfo(g?.items?.[0]))};
 const fSrc=async i=>{if(i.src)return i.src;if(fURL[i.id])return fURL[i.id];const r=await fTx('readonly',st=>st.get(i.id)).catch(()=>null);return r?fURL[i.id]=URL.createObjectURL(r.blob):''};
 const fOpts=sel=>FS.groups.map(g=>`<option value="${esc(g.id)}"${g.id===sel?' selected':''}>${esc(g.name)}</option>`).join('');
@@ -550,7 +560,30 @@ $('mK').onclick=()=>setMode('karaoke');$('mB').onclick=()=>setMode('bingo');
 $('bgDur').value=S.bgDur;$('bgFrom').value=S.bgFrom;
 $('bgMin').value=S.bgMin;$('bgDur').onchange=e=>{S.bgDur=e.target.value;save();bgEst()};$('bgMin').onchange=e=>{S.bgMin=e.target.value;save();bgEst()};$('bgFrom').onchange=e=>{S.bgFrom=e.target.value;save()};
 $('bgPl').onchange=e=>{S.bgPl=e.target.value;save();bgEst()};
-$('bgGo').onclick=async()=>{const id=$('bgPl').value;if(!id)return $('bgMsg').textContent='Primero conectá Spotify en Configuración y elegí una fiesta.';
+// Revisar arranques de toda la fiesta (una vez, antes del evento)
+let BF=[],bfEng=null,bfOn=-1;
+const bfAuto=async t=>{const p=parseLyr(await getLyr(t));const o=S.bgFrom;S.bgFrom='coro';const c=bgStart(p.sync?p.L:[],t.dur||0);S.bgFrom=o;return t.dur?Math.min(c.from,Math.max(0,t.dur-45)):c.from};
+const bfVal=x=>S.bf?.[x.t.uri]??x.auto;
+const bfRender=()=>{$('bfList').innerHTML=BF.map((x,i)=>{const man=S.bf?.[x.t.uri]!=null;return`<li><div><b>${esc(x.t.title)}</b><em class="${man?'m':''}">${esc(x.t.artist)} · arranca en ${x.auto==null?'…':mmss(bfVal(x))}${man?' (a mano)':''}</em></div>
+ <div class="acts"><button data-a="pl" data-i="${i}" class="${bfOn===i?'on':''}" aria-label="Escuchar ${esc(x.t.title)} desde el arranque">${bfOn===i?'■':'▶'}</button><button data-a="m" data-i="${i}" aria-label="Arrancar 5 segundos antes">−5 s</button><button data-a="p" data-i="${i}" aria-label="Arrancar 5 segundos después">+5 s</button>${man?`<button data-a="au" data-i="${i}">Auto</button>`:''}</div></li>`}).join('')};
+const bfStop=()=>{if(bfEng){try{bfEng.stop()}catch(e){}}bfEng=null;bfOn=-1};
+$('bfRev').onclick=async()=>{const id=$('bgPl').value;if(!id)return $('bgMsg').textContent='Primero conectá Spotify en Configuración y elegí una fiesta.';
+ $('bfBox').hidden=false;$('bfMsg').textContent='Cargando la fiesta y buscando los estribillos…';const T=[];
+ try{let url=`/playlists/${id}/items?limit=50`;while(url&&T.length<1000){const j=await api(url);(j?.items||[]).forEach(x=>{const t=trackOf(x?.item||x?.track);if(t)T.push(t)});url=j?.next||''}}
+ catch(e){return $('bfMsg').textContent=e.message}
+ bfFill(T)};
+const bfFill=async T=>{$('bfBox').hidden=false;BF=T.map(t=>({t,auto:null}));bfRender();
+ for(const x of BF){try{x.auto=await bfAuto(x.t)}catch(e){x.auto=Math.round((x.t.dur||0)*0.3)}bfRender()}
+ $('bfMsg').textContent='Tocá ▶ para escuchar cada tema desde donde va a arrancar en el bingo. Si no te gusta, movelo con −5 s / +5 s (queda guardado). «Auto» lo devuelve al automático.'};
+window.__bfFill=bfFill;
+$('bfList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const x=BF[+b.dataset.i];if(!x)return;const i=+b.dataset.i;
+ if(b.dataset.a==='pl'){const was=bfOn===i;bfStop();if(!was){if(cur)return $('bfMsg').textContent='Mientras suena un tema no se puede escuchar acá. Terminalo primero.';
+   const en=x.t.src==='demo'?mkClock(x.t.dur):(spOn()?mkSp(x.t):null);if(!en){bfRender();return $('bfMsg').textContent='Conectá Spotify para escuchar.'}
+   if(en.kind==='sp')sp.pl.activateElement?.();en.vol(S.vol/100);await en.start(bfVal(x));if(en.kind==='clock')en.seek(bfVal(x));bfEng=en;bfOn=i}}
+ else if(b.dataset.a==='au'){delete S.bf[x.t.uri];save()}
+ else{S.bf=S.bf||{};S.bf[x.t.uri]=Math.max(0,bfVal(x)+(b.dataset.a==='m'?-5:5));save();if(bfOn===i&&bfEng){bfEng.seek?bfEng.seek(S.bf[x.t.uri]):0}}
+ bfRender()};
+$('bgGo').onclick=async()=>{bfStop();const id=$('bgPl').value;if(!id)return $('bgMsg').textContent='Primero conectá Spotify en Configuración y elegí una fiesta.';
  S.bgPl=id;S.pl=id;$('bgMsg').textContent='Cargando la fiesta…';const T=[];
  try{let url=`/playlists/${id}/items?limit=50`;while(url&&T.length<1000){const j=await api(url);(j?.items||[]).forEach(x=>{const t=trackOf(x?.item||x?.track);if(t)T.push(t)});url=j?.next||''}}
  catch(e){return $('bgMsg').textContent=e.message}
@@ -588,7 +621,10 @@ const bgStart=(L,dur)=>{const m=S.bgFrom,n=x=>(x||'').toLowerCase().normalize('N
  while(a>0&&c[n(sung[a-1].x)]>=2&&best.t-sung[a-1].t<25&&sung[a].t-sung[a-1].t<10)a--;
  while(z<sung.length-1&&c[n(sung[z+1].x)]>=2&&sung[z+1].t-sung[a].t<40&&sung[z+1].t-sung[z].t<10)z++;
  const nx=sung[z+1]?.t??(sung[z].t+4);
- return{from:Math.max(0,sung[a].t-4),end:Math.min(nx,sung[z].t+8)+1}};
+ const f=Math.max(0,sung[a].t-4);
+ // red de seguridad: si el "estribillo" cae muy tarde (letra de otra versión, por ejemplo), no arrancar en el cierre
+ if(dur&&f>dur*0.55)return{from:Math.min(first,Math.round(dur*0.3))};
+ return{from:f,end:Math.min(nx,sung[z].t+8)+1}};
 const bgN=()=>{const q=S.queue.length+S.done.filter(x=>x.bingo).length+(cur&&cur.bingo?1:0);if(q)return q;
  const p=PL.find(x=>x.id===S.bgPl);return p?.tracks?.total||p?.items?.total||45};
 const clipSec=()=>S.bgDur==='auto'?Math.max(10,Math.min(120,Math.round((+S.bgMin||20)*60/(0.91*bgN())-GAP))):+S.bgDur;
@@ -601,15 +637,16 @@ bgCardsShow();
 $('bRev').onclick=()=>{if(!cur?.bingo)return;cur.reveal=!cur.reveal;renderNow();pub()};
 
 /* ---------- fila ---------- */
-const renderQueue=()=>{const Q=S.queue;
+let OPEN='';
+const renderQueue=()=>{const Q=S.queue;$('qRow').hidden=$('qTip').hidden=BINGO()||!Q.length;
  if(BINGO()){$('queue').innerHTML='';$('qEmpty').hidden=false;$('qEmpty').textContent=Q.length?`Quedan ${Q.length} temas. Están ocultos para que sea sorpresa.`:'No quedan temas. Elegí una fiesta y tocá «Preparar el bingo».';
   const D=S.done.filter(x=>x.bingo);$('done').innerHTML=D.slice().reverse().map(x=>`<li><div><b>${esc(x.title)}</b><em>${esc(x.artist)}</em></div></li>`).join('');
   $('dEmpty').hidden=D.length>0;$('dEmpty').textContent='Todavía no salió ninguno.';$('dRow').hidden=!S.done.length;$('bNext').disabled=!Q.length;return}
  $('qEmpty').textContent='Todavía no hay nadie anotado.';$('dEmpty').textContent='Nadie todavía.';
- $('queue').innerHTML=Q.map((x,i)=>`<li><div><b>${esc(x.who)}</b><em>${esc(x.title)} · ${esc(x.artist)}</em></div>
+ $('queue').innerHTML=Q.map((x,i)=>`<li data-k="${x.id}" class="${OPEN===x.id?'open':''}"><div><b>${esc(x.who)}</b><em>${esc(x.title)} · ${esc(x.artist)}</em></div>
   <div class="acts"><button class="go" data-a="go" data-i="${i}" aria-label="Que cante ${esc(x.who)} ahora">Cantar</button><button data-a="top" data-i="${i}" ${i?'':'disabled'} aria-label="Pasar a ${esc(x.who)} primero en la fila" title="Primero en la fila">⤒</button><button data-a="up" data-i="${i}" ${i?'':'disabled'} aria-label="Subir a ${esc(x.who)}">↑</button><button data-a="dn" data-i="${i}" ${i<Q.length-1?'':'disabled'} aria-label="Bajar a ${esc(x.who)}">↓</button><button data-a="ed" data-i="${i}" aria-label="Letra de ${esc(x.title)}">Letra</button><button data-a="x" data-i="${i}" aria-label="Sacar a ${esc(x.who)} de la fila">✕</button></div></li>`).join('');
  $('qEmpty').hidden=Q.length>0;
- $('done').innerHTML=S.done.filter(x=>!x.bingo).reverse().map(x=>`<li><div><b>${esc(x.who)}</b><em>${esc(x.title)} · ${esc(x.artist)}</em></div><div class="acts"><button data-a="ed" data-id="${x.id}" aria-label="Corregir la letra de ${esc(x.title)}">Letra</button><button data-a="again" data-id="${x.id}" aria-label="Volver a anotar a ${esc(x.who)}">Otra vez</button></div></li>`).join('');
+ $('done').innerHTML=S.done.filter(x=>!x.bingo).reverse().map(x=>`<li data-k="d${x.id}" class="${OPEN==='d'+x.id?'open':''}"><div><b>${esc(x.who)}</b><em>${esc(x.title)} · ${esc(x.artist)}</em></div><div class="acts"><button data-a="ed" data-id="${x.id}" aria-label="Corregir la letra de ${esc(x.title)}">Letra</button><button data-a="again" data-id="${x.id}" aria-label="Volver a anotar a ${esc(x.who)}">Otra vez</button></div></li>`).join('');
  $('dEmpty').hidden=S.done.some(x=>!x.bingo);$('dRow').hidden=!S.done.length;
  $('bNext').disabled=!Q.length};
 $('queue').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,Q=S.queue;
@@ -622,7 +659,10 @@ $('queue').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+
  save();renderQueue();renderNow();pub()};
 $('done').onclick=e=>{const b=e.target.closest('button');if(!b)return;const it=S.done.find(x=>x.id===b.dataset.id);if(!it)return;
  if(b.dataset.a==='ed')openEd(it);else addItem(it)};
-$('bClear').onclick=()=>{S.done=[];save();renderQueue()};
+$('bClear').onclick=()=>{S.done=S.done.filter(x=>BINGO()?!x.bingo:x.bingo);save();renderQueue();pub()};
+$('bQClear').onclick=()=>{if(!S.queue.length||!confirm(`¿Sacar a las ${S.queue.length} personas de la fila?`))return;S.queue=[];save();renderQueue();renderNow();pub()};
+// tocar una fila abre sus opciones
+['queue','done'].forEach(id=>$(id).addEventListener('click',e=>{if(e.target.closest('button'))return;const li=e.target.closest('li');if(!li)return;const was=li.classList.contains('open');$(id).querySelectorAll('li.open').forEach(x=>x.classList.remove('open'));if(!was)li.classList.add('open');OPEN=was?'':li.dataset.k||''}));
 
 /* ---------- motores ---------- */
 const mkClock=dur=>{let acc=0,t0=0,p=true;return{kind:'clock',dur,start(){t0=performance.now();p=false},now:()=>p?acc:acc+(performance.now()-t0)/1000,paused:()=>p,
@@ -676,7 +716,7 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
  await Promise.all([prep,new Promise(r=>me.tm=setTimeout(r,wait*1000))]);
  if(cur!==me||!me.eng)return;
- let from=0;if(bg){const cs=bgStart(me.sync?me.L:[],it.dur||0);from=cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+25));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
+ let from=0;if(bg){const cs=S.bf?.[it.uri]!=null&&S.bgFrom!=='0'?{from:S.bf[it.uri]}:bgStart(me.sync?me.L:[],it.dur||0);from=it.dur?Math.min(cs.from,Math.max(0,it.dur-45)):cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+25));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
  try{me.eng.vol(S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
  if(cur!==me)return;me.mode='sing';renderNow();pub()};
 const AUTO_WAIT=8;
@@ -752,8 +792,16 @@ const openEd=async it=>{if(cur&&cur.mode!=='end'){return say('Mientras alguien c
  $('ed').classList.add('on');document.body.style.overflow='hidden';tab(1);$('edX').focus();
  const own=OWN[it.uri]?.lrc;const txt=own||await baseLyr(it);if(!ed||ed.it!==it)return;
  loadEdText(txt,own?'Tu versión corregida':txt?'Letra de la base pública':'No encontré la letra: escribila o pegala acá')};
-const loadEdText=(txt,src)=>{const p=parseLyr(txt);ed.L=p.L.map(l=>({x:l.x,t:p.sync?l.t:null}));$('edTxt').value=ed.L.map(l=>l.x).join('\n');
+const loadEdText=(txt,src)=>{const p=parseLyr(txt);ed.L=p.L.map(l=>({x:l.x,t:p.sync?l.t:null}));bfShow();$('edTxt').value=ed.L.map(l=>l.x).join('\n');
  $('edSrc').textContent=src+(txt&&!p.sync?' (sin tiempos: sincronizala en el paso 2)':'');$('edOwnDel').hidden=!OWN[ed.it.uri]};
+// arranque del bingo por tema: automático (estribillo) o marcado a mano
+const bfShow=()=>{if(!ed)return;const m=S.bf?.[ed.it.uri];
+ if(m!=null){$('edBf').textContent=mmss(m)+' (marcado por vos)';$('edBfAuto').hidden=false;return}
+ $('edBfAuto').hidden=true;const L=ed.L.filter(l=>l.t!=null);const o=S.bgFrom;S.bgFrom='coro';const c=bgStart(L,ed.it.dur||0);S.bgFrom=o;
+ $('edBf').textContent=(L.length?mmss(c.from):'cerca del 30%')+' (automático, un poco antes del estribillo)'};
+$('edBfMark').onclick=()=>{if(!ed)return;if(!ed.eng||!ed.playing){$('edSrc').textContent='Primero poné play (en el paso 2 o 3) y tocá «Marcar» en el momento justo.';return}
+ S.bf=S.bf||{};S.bf[ed.it.uri]=Math.max(0,Math.round(ed.eng.now()-1));save();bfShow()};
+$('edBfAuto').onclick=()=>{if(!ed||!S.bf)return;delete S.bf[ed.it.uri];save();bfShow()};
 $('edRe').onclick=async()=>{if(!ed)return;$('edSrc').textContent='Buscando…';const t=await baseLyr(ed.it,true);if(ed)loadEdText(t,t?'Letra de la base pública':'No la encontré en la base')};
 $('edOwnDel').onclick=()=>{if(!ed)return;delete OWN[ed.it.uri];saveOwn();$('edOwnDel').hidden=true;$('edSrc').textContent='Borraste tu versión. Si cerrás sin guardar, se usa la de la base.'};
 const closeEd=()=>{tapStop();ed=null;$('ed').classList.remove('on');document.body.style.overflow='';renderRes()};

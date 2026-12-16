@@ -47,14 +47,15 @@ h1,h2{font-family:Poppins,sans-serif;font-weight:800;margin:0;line-height:1.05;l
 .ln{max-width:92vw;transition:opacity .25s}
 .lp{font-size:calc(clamp(20px,2.8vw,46px)*var(--fs));color:var(--mute);opacity:.45;font-weight:500}
 .lc{font-size:calc(clamp(38px,5.6vw,100px)*var(--fs));font-weight:700;line-height:1.1;letter-spacing:-.02em;
- background:linear-gradient(90deg,var(--lem) 0 var(--p,0%),#fff calc(var(--p,0%) + .01%) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;min-height:1.1em;filter:drop-shadow(0 3px 18px rgba(0,0,0,.8))}
-.lc.gap{background:none;color:var(--pink);letter-spacing:.3em}
+ color:#fff;min-height:1.1em;filter:drop-shadow(0 3px 18px rgba(0,0,0,.8))}
+.lc .w{background:linear-gradient(90deg,var(--lem) 0 var(--p,0%),#fff calc(var(--p,0%) + .01%) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lc.gap .w{background:none;color:inherit}.lc.gap{color:var(--pink);letter-spacing:.3em}
 .ln2{font-size:calc(clamp(24px,3.4vw,56px)*var(--fs));color:#fff;opacity:.8;font-weight:500}
 .ln3{font-size:calc(clamp(20px,2.8vw,46px)*var(--fs));color:var(--mute);opacity:.5;font-weight:500}
 #cd{font:800 calc(clamp(30px,4vw,64px)*var(--fs))/1 Poppins,sans-serif;color:var(--lem);min-height:1em;letter-spacing:.4em}
 #sBar{width:min(420px,40vw);height:4px;background:var(--pan);border-radius:99px;overflow:hidden}
 #sBar i{display:block;height:100%;width:0;background:var(--lem);box-shadow:0 0 10px var(--lem)}
-.plain .lc{background:none;color:var(--lem)}
+.plain .lc,.plain .lc .w{background:none;color:var(--lem)}
 #eWho{font-size:clamp(50px,9vw,140px);color:#fff}
 /* deco: bola disco que se balancea y brillos */
 #deco{position:fixed;inset:0;z-index:2;pointer-events:none;transition:opacity 1s}
@@ -148,7 +149,7 @@ const show=()=>{document.documentElement.style.setProperty('--fs',(st.size||100)
 const now=()=>tm.pos+(tm.paused?0:(Date.now()-tm.at)/1000);
 let lastKey='';
 const lines=(a,b,c,d,gap)=>{const k=[a,b,c,d,gap].join('|');if(k===lastKey)return;lastKey=k;
- $('ly').innerHTML=`<div class="ln lp">${esc(a)}</div><div id="cd"></div><div class="ln lc${gap?' gap':''}" id="cur">${esc(b)}</div><div class="ln ln2">${esc(c)}</div><div class="ln ln3">${esc(d)}</div>`};
+ $('ly').innerHTML=`<div class="ln lp">${esc(a)}</div><div id="cd"></div><div class="ln lc${gap?' gap':''}" id="cur">${String(b||'').split(/(\s+)/).map(w=>/^\s+$/.test(w)?w:w?`<span class="w">${esc(w)}</span>`:'').join('')}</div><div class="ln ln2">${esc(c)}</div><div class="ln ln3">${esc(d)}</div>`};
 const frame=()=>{requestAnimationFrame(frame);
  {const on=st.bingo&&st.mode==='sing'&&st.cE>0;$('clip').hidden=!on;if(on){const left=Math.max(0,st.cE-now()),tot=Math.max(1,st.cE-(st.cF||0));$('clipB').style.width=(left/tot*100).toFixed(1)+'%';$('clipT').textContent='Pasa sola en '+Math.ceil(left)+' s'}}
  if(st.mode==='count'){const s=Math.ceil(((st.endsAt||0)-Date.now())/1000);$('cNum').textContent=s>0?s:'¡Ya!';return}
@@ -162,7 +163,7 @@ const frame=()=>{requestAnimationFrame(frame);
   const left=nT!=null?nT-t:99;$('cd').textContent=left<=3.2&&left>0?'●'.repeat(Math.ceil(left)):'';
  }else{const after=L.slice(i+1).filter(l=>l.x);lines(L.slice(0,i).filter(l=>l.x).at(-1)?.x||'',cur.x,after[0]?.x||'',after[1]?.x||'',false);
   const end=L[i+1]?.t??(cur.t+4);const span=Math.min(end-cur.t,Math.max(1.2,cur.x.length*0.09));
-  const p=Math.max(0,Math.min(1,(t-cur.t)/span));const el=$('cur');if(el)el.style.setProperty('--p',(p*100).toFixed(1)+'%');$('cd').textContent=''}};
+  const p=Math.max(0,Math.min(1,(t-cur.t)/span));const el=$('cur');if(el){const W=[...el.querySelectorAll('.w')],tot=W.reduce((a,w)=>a+w.textContent.length,0)||1;let acc=0,done=p*tot;W.forEach(w=>{const n=w.textContent.length;w.style.setProperty('--p',(Math.max(0,Math.min(1,(done-acc)/n))*100).toFixed(1)+'%');acc+=n})}$('cd').textContent=''}};
 requestAnimationFrame(frame);
 }
 </script>
