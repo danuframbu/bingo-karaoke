@@ -285,6 +285,7 @@ body:not(.bingo) .b-only{display:none!important}
  <div class="in">
   <div class="top"><div><small class="note" id="edSrc"></small><h2 id="edT"></h2><div class="note" id="edA" style="margin:0"></div></div>
    <div class="row" style="margin:0"><button class="go" id="edSave">Guardar</button><button id="edX">Cerrar</button></div></div>
+  <div class="row" id="edBfRow" style="align-items:center;margin:6px 0 10px"><span class="note" style="margin:0">Arranque en el bingo: <b id="edBf" style="color:var(--lem)"></b></span><button class="sm" id="edBfMark" title="Escuchala (paso 2 o 3) y tocá acá justo donde querés que arranque en el bingo">Marcar donde está sonando</button><button class="sm" id="edBfAuto" hidden>Volver a automático</button></div>
   <div class="tabs" role="tablist">
    <button role="tab" id="tb1" aria-selected="true">1 · Texto</button>
    <button role="tab" id="tb2" aria-selected="false">2 · Sincronizar</button>
@@ -687,7 +688,7 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
  await Promise.all([prep,new Promise(r=>me.tm=setTimeout(r,wait*1000))]);
  if(cur!==me||!me.eng)return;
- let from=0;if(bg){const cs=bgStart(me.sync?me.L:[],it.dur||0);from=it.dur?Math.min(cs.from,Math.max(0,it.dur-45)):cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+25));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
+ let from=0;if(bg){const cs=S.bf?.[it.uri]!=null&&S.bgFrom!=='0'?{from:S.bf[it.uri]}:bgStart(me.sync?me.L:[],it.dur||0);from=it.dur?Math.min(cs.from,Math.max(0,it.dur-45)):cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+25));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
  try{me.eng.vol(S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
  if(cur!==me)return;me.mode='sing';renderNow();pub()};
 const AUTO_WAIT=8;
@@ -763,8 +764,16 @@ const openEd=async it=>{if(cur&&cur.mode!=='end'){return say('Mientras alguien c
  $('ed').classList.add('on');document.body.style.overflow='hidden';tab(1);$('edX').focus();
  const own=OWN[it.uri]?.lrc;const txt=own||await baseLyr(it);if(!ed||ed.it!==it)return;
  loadEdText(txt,own?'Tu versión corregida':txt?'Letra de la base pública':'No encontré la letra: escribila o pegala acá')};
-const loadEdText=(txt,src)=>{const p=parseLyr(txt);ed.L=p.L.map(l=>({x:l.x,t:p.sync?l.t:null}));$('edTxt').value=ed.L.map(l=>l.x).join('\n');
+const loadEdText=(txt,src)=>{const p=parseLyr(txt);ed.L=p.L.map(l=>({x:l.x,t:p.sync?l.t:null}));bfShow();$('edTxt').value=ed.L.map(l=>l.x).join('\n');
  $('edSrc').textContent=src+(txt&&!p.sync?' (sin tiempos: sincronizala en el paso 2)':'');$('edOwnDel').hidden=!OWN[ed.it.uri]};
+// arranque del bingo por tema: automático (estribillo) o marcado a mano
+const bfShow=()=>{if(!ed)return;const m=S.bf?.[ed.it.uri];
+ if(m!=null){$('edBf').textContent=mmss(m)+' (marcado por vos)';$('edBfAuto').hidden=false;return}
+ $('edBfAuto').hidden=true;const L=ed.L.filter(l=>l.t!=null);const o=S.bgFrom;S.bgFrom='coro';const c=bgStart(L,ed.it.dur||0);S.bgFrom=o;
+ $('edBf').textContent=(L.length?mmss(c.from):'cerca del 30%')+' (automático, un poco antes del estribillo)'};
+$('edBfMark').onclick=()=>{if(!ed)return;if(!ed.eng||!ed.playing){$('edSrc').textContent='Primero poné play (en el paso 2 o 3) y tocá «Marcar» en el momento justo.';return}
+ S.bf=S.bf||{};S.bf[ed.it.uri]=Math.max(0,Math.round(ed.eng.now()-1));save();bfShow()};
+$('edBfAuto').onclick=()=>{if(!ed||!S.bf)return;delete S.bf[ed.it.uri];save();bfShow()};
 $('edRe').onclick=async()=>{if(!ed)return;$('edSrc').textContent='Buscando…';const t=await baseLyr(ed.it,true);if(ed)loadEdText(t,t?'Letra de la base pública':'No la encontré en la base')};
 $('edOwnDel').onclick=()=>{if(!ed)return;delete OWN[ed.it.uri];saveOwn();$('edOwnDel').hidden=true;$('edSrc').textContent='Borraste tu versión. Si cerrás sin guardar, se usa la de la base.'};
 const closeEd=()=>{tapStop();ed=null;$('ed').classList.remove('on');document.body.style.overflow='';renderRes()};
