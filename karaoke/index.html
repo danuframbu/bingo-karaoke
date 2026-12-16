@@ -91,6 +91,7 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
 .st.ok{color:var(--ok)}
 .remote .ctl,.remote #bRestart,.remote #scrMsg,.remote .bar,.remote #offTip{display:none!important}
 .remote #now{order:2}
+body.remote.bingo #now{order:-1}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 /* editor */
 #ed{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;display:none}
@@ -274,7 +275,7 @@ body:not(.bingo) .b-only{display:none!important}
    </section>
    <section>
     <h4>Voz de la presentadora</h4>
-    <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» de arriba las apagás y quedan solo los aplausos.</p>
+    <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» las apagás y quedan solo los aplausos.</p>
     <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
     <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="latido">Latido suave (mientras carga)</option><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
     <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button><button class="sm" id="vozT3">Escuchar el del bingo</button></div>
@@ -626,7 +627,7 @@ const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').repla
  S.bgV=Date.now();S.bgList=T.map(t=>t.uri);S.bgWins=[];S.win=null;S.bgB=Math.floor(Math.random()*1e9);try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
  T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
- $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo» arriba.`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
+ $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo».`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
 window.__bingoLoad=bingoLoad;
 const GAP=1.5;
 // Dónde arranca cada tema en el bingo: busca el estribillo con la letra sincronizada (las líneas que más se repiten)
@@ -832,8 +833,8 @@ const renderNow=()=>{try{pubNow()}catch(e){}try{renderWin()}catch(e){}const c=cu
   $('bRev').disabled=!(RN.bingo&&sg);$('bRev').textContent=RN.reveal?'Ocultar el tema':'Mostrar el tema';$('bKeep').disabled=!(RN.bingo&&sg&&RN.left!=null);
   $('bNext').textContent=BINGO()?'Siguiente tema':'Que cante el siguiente';return}
  if(!c&&BINGO()){$('bRev').disabled=true;$('bKeep').disabled=true;$('nState').textContent='Bingo';$('nWho').textContent=S.queue.length?`Quedan ${S.queue.length} temas`:'Bingo musical';
-  const ini=!S.done.some(x=>x.bingo);$('nSong').textContent=S.queue.length?(ini?'Cuando todos tengan su cartón, tocá «Empezar el bingo».':'Tocá «Siguiente tema» para seguir.'):'Elegí la fiesta abajo y tocá «Preparar el bingo».';$('bNext').textContent=ini?'Empezar el bingo':'Siguiente tema';
-  $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
+  const ini=!S.done.some(x=>x.bingo);$('nSong').textContent=S.queue.length?(ini?'Cuando todos tengan su cartón, tocá «Empezar el bingo».':'Tocá «Siguiente tema» para seguir.'):'Elegí la fiesta en «Bingo musical» y tocá «Preparar el bingo».';$('bNext').textContent=ini?'Empezar el bingo':'Siguiente tema';
+  $('nBar').style.width='0';$('nT').textContent=$('nD').textContent=isRemote()?'':'0:00';say(isRemote()?'Desde acá manejás el bingo; la música suena en la compu y la letra se ve en la tele.':'La letra aparece acá y en la tele.');return}
  if(!c){$('bRev').disabled=true;$('nState').textContent='Nadie cantando';const q=S.queue[0];$('nWho').textContent=q?`Sigue: ${q.who}`:'¡Anotá a la primera persona!';
   $('nSong').textContent=q?`${q.title} · ${q.artist}`:'Cuando haya gente en la fila, tocá «Que cante el siguiente».';
   $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
