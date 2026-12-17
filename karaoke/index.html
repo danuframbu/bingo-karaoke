@@ -174,7 +174,7 @@ body:not(.bingo) .b-only{display:none!important}
   <button class="go" id="bFull" title="La tele ocupa toda esta pantalla y la música sigue sonando. Para salir: Esc o un clic.">Tele en pantalla completa</button>
  </div>
 </header>
-<div id="celuLock" hidden><div class="tap"><h2 id="clH">Lo manejás desde el celu 📱</h2><p class="note" id="clP"></p><div id="clPair" hidden style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin:0 auto 16px"><div id="clRoomQr" style="line-height:0"></div></div><button class="go big" id="clFull">Tele en pantalla completa</button><p><button id="clFree">Prefiero manejar desde la compu</button><button class="go big" id="clCelu" hidden>Manejar desde el celu</button><button id="clClose" hidden>Cerrar</button></p></div></div>
+<div id="celuLock" hidden><div class="tap"><h2 id="clH">Lo manejás desde el celu 📱</h2><p class="note" id="clP"></p><div id="clPair" hidden style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin:0 auto 16px"><div id="clRoomQr" style="line-height:0"></div></div><button class="go big" id="clFull">Tele en pantalla completa</button><p><button id="clFree">Prefiero manejar desde la compu</button><button id="clQrB">Mostrar el QR del celu</button><button class="go big" id="clCelu" hidden>Manejar desde el celu</button><button id="clClose" hidden>Cerrar</button></p></div></div>
 <main>
  <div class="col">
   <section class="box" id="now" aria-live="polite">
@@ -1051,8 +1051,8 @@ const listen=async()=>{clearTimeout(listen.t);try{ROOM.peer?.destroy()}catch(e){
  }};
 const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='lib/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
 const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=$('bFull').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
- {const ok=isRemote()?!!ROOM.conn?.open&&Date.now()-(ROOM.alive||0)<30000:ROOM.conns.size>0;if(!isRemote()&&!ok)ROOM.free=0;const R_=isRemote();if(ok)ROOM.pair=0;const PAIR=!R_&&on&&!ok&&!!ROOM.pair;$('celuLock').hidden=R_?!(on&&ok&&ROOM.pc):!(PAIR||(on&&ok&&!ROOM.free));$('clPair').hidden=!PAIR;$('clClose').hidden=!PAIR;$('clFull').hidden=R_||PAIR;$('clFree').hidden=R_||PAIR;$('clCelu').hidden=!R_;
-  $('clH').textContent=R_?'Lo estás manejando desde la compu 💻':PAIR?'Conectá tu celu':'Lo manejás desde el celu 📱';$('clP').textContent=R_?'Mientras manejás desde la compu, el celu queda en pausa.':PAIR?'Escaneá el código con la cámara del celu.':'Todo se maneja desde el celu. Esta compu pone la música y la tele.';$('roomTag').textContent=(isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…'))+(ok?'':` · sala ${ROOM.code.slice(-3)} · ${ROOM.st||'…'}`);$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
+ {const ok=isRemote()?!!ROOM.conn?.open&&Date.now()-(ROOM.alive||0)<30000:ROOM.conns.size>0;if(!isRemote()&&!ok)ROOM.free=0;const R_=isRemote();if(ok&&ROOM.pair===1)ROOM.pair=0;const PAIR=!R_&&on&&!!ROOM.pair&&(!ok||ROOM.pair===2);$('celuLock').hidden=R_?!(on&&ok&&ROOM.pc):!(PAIR||(on&&ok&&!ROOM.free));$('clPair').hidden=!PAIR;$('clClose').hidden=!PAIR;$('clFull').hidden=$('clQrB').hidden=R_||PAIR;$('clFree').hidden=R_||PAIR;$('clCelu').hidden=!R_;
+  $('clH').textContent=R_?'Lo estás manejando desde la compu 💻':PAIR?(ok?'Celu conectado ✓':'Conectá tu celu'):'Lo manejás desde el celu 📱';$('clP').textContent=R_?'Mientras manejás desde la compu, el celu queda en pausa.':PAIR?(ok?'Si se te cerró la página en el celu, escaneá de nuevo.':'Escaneá el código con la cámara del celu.'):'Todo se maneja desde el celu. Esta compu pone la música y la tele.';$('roomTag').textContent=(isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…'))+(ok?'':` · sala ${ROOM.code.slice(-3)} · ${ROOM.st||'…'}`);$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
  const link=on?`${RED}#sala=${ROOM.code}&cid=${encodeURIComponent(sp.cid)}`:'';
  $('roomLink').hidden=$('roomQrBox').hidden=!on||isRemote();
  if(!on){$('roomMsg').textContent='Dejá la compu con la tele y manejá todo desde el celu.';return}
@@ -1062,8 +1062,8 @@ const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('
  try{await qrLib();const q=qrcode(0,'M');q.addData(link);q.make();$('roomQr').innerHTML=$('clRoomQr').innerHTML=q.createSvgTag({cellSize:5,margin:2})}catch(e){$('roomQr').hidden=true}};
 $('bRoom').onclick=()=>{ROOM.code=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');try{localStorage.setItem(K+':sala',ROOM.code)}catch(e){}listen();syncQ();lastNow='';pubNow();roomRender();$('cfg').open=true};
 $('bRoomOff').onclick=()=>{ROOM.code='';listen();try{localStorage.removeItem(K+':sala')}catch(e){}roomRender();renderNow()};
-$('bCel').onclick=()=>{ROOM.pair=1;if(ROOM.free&&ROOM.conns.size){ROOM.free=0;send({t:'ctl',pc:0})}/* si el celu ya estaba conectado y se eligió la compu, «Usar el celu» le devuelve el control */if(!ROOM.code)$('bRoom').click();else roomRender()};
-$('clClose').onclick=()=>{ROOM.pair=0;roomRender()};
+$('bCel').onclick=()=>{ROOM.pair=ROOM.conns.size?2:1;/* 2: ya conectado, igual muestra el QR por si se cerró la página del celu */if(ROOM.free&&ROOM.conns.size){ROOM.free=0;send({t:'ctl',pc:0})}/* si el celu ya estaba conectado y se eligió la compu, «Usar el celu» le devuelve el control */if(!ROOM.code)$('bRoom').click();else roomRender()};
+$('clQrB').onclick=()=>{ROOM.pair=2;roomRender()};$('clClose').onclick=()=>{ROOM.pair=0;roomRender()};
 listen();roomRender();setInterval(roomRender,5000);
 setInterval(()=>{if(ROOM.code&&!isRemote())send({t:'alive'})},10000);
 
