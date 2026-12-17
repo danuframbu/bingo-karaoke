@@ -20,8 +20,8 @@ main{max-width:560px;margin:0 auto;padding:18px 14px 40px}
 .brand small{display:block;font-size:9px;font-weight:600;letter-spacing:.3em;color:var(--pink);margin-top:4px}
 h1{font-size:18px;margin:16px 0 4px;font-weight:700}
 .note{color:var(--mute);font-size:13px;margin:0 0 12px}
-.card{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;background:rgba(38,4,18,.75);border:1px solid var(--line);border-radius:18px;padding:8px}
-.cell{aspect-ratio:1/1.08;border:1px solid rgba(255,90,160,.25);border-radius:10px;background:rgba(10,0,5,.55);color:var(--ink);font:600 clamp(9px,2.6vw,13px)/1.12 Poppins,sans-serif;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;word-break:break-word;hyphens:auto}
+.card{display:grid;grid-template-columns:repeat(var(--g,5),minmax(0,1fr));gap:5px;background:rgba(38,4,18,.75);border:1px solid var(--line);border-radius:18px;padding:8px}
+.cell{aspect-ratio:1/1.08;border:1px solid rgba(255,90,160,.25);border-radius:10px;background:rgba(10,0,5,.55);color:var(--ink);font:600 clamp(9px,calc(13vw / var(--g,5)),calc(65px / var(--g,5)))/1.12 Poppins,sans-serif;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;word-break:break-word;hyphens:auto}
 .cell em{font-style:normal;font-weight:400;font-size:.82em;color:var(--mute);margin-top:2px}
 .cell.on{background:var(--pink);border-color:var(--pink);color:#fff}
 .cell.on em{color:#ffe0ec}
@@ -49,7 +49,7 @@ button{font:700 14px Poppins,sans-serif;border-radius:999px;border:1px solid var
  .pc .hd b{font:800 14pt Poppins,sans-serif}
  .pc .hd span{font-size:7pt;letter-spacing:.2em}
  .pc .hd i{font-style:normal;font-size:8pt}
- .pc .g{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);border-top:1px solid #000;border-left:1px solid #000}
+ .pc .g{flex:1;display:grid;grid-template-columns:repeat(var(--g,5),1fr);grid-template-rows:repeat(var(--g,5),1fr);border-top:1px solid #000;border-left:1px solid #000}
  .pc .g div{border-right:1px solid #000;border-bottom:1px solid #000;font:600 6.6pt/1.1 Poppins,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1mm;overflow:hidden;word-break:break-word}
  .pc .g div em{font-style:normal;font-weight:400;font-size:5.6pt;margin-top:.6mm}
  .pc .g div.free{font-weight:800;font-size:9pt}
@@ -77,10 +77,12 @@ const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';r
 const inflate=async u8=>new TextDecoder().decode(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 // número al azar con semilla (mulberry32)
 const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const pick=(n,seed)=>{const r=rng(seed);const a=[...Array(n).keys()];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,Math.min(24,n))};
-const ixOf=(D,seed)=>{const ix=pick(D.t.length,seed);ix.splice(12,0,-1);return ix};// índice de cada casillero en la lista de temas (-1 = libre)
-const cellsOf=(D,seed)=>{const ix=pick(D.t.length,seed);const c=ix.map(i=>D.t[i]);c.splice(12,0,null);while(c.length<25)c.push(['','']);return c};
+const G0=+new URLSearchParams(location.hash.slice(1)).get('g')||5,G=[3,4,5].includes(G0)?G0:5,K=G*G-(G%2),FREE=G%2?(G*G-1)/2:-1;// tamaño del cartón (sin g = 5×5, como los de antes)
+const pick=(n,seed)=>{const r=rng(seed);const a=[...Array(n).keys()];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,Math.min(K,n))};
+const ixOf=(D,seed)=>{const ix=pick(D.t.length,seed);if(FREE>=0)ix.splice(FREE,0,-1);return ix};// índice de cada casillero en la lista de temas (-1 = libre)
+const cellsOf=(D,seed)=>{const ix=pick(D.t.length,seed);const c=ix.map(i=>D.t[i]);if(FREE>=0)c.splice(FREE,0,null);while(c.length<G*G)c.push(['','']);return c};
 const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+document.documentElement.style.setProperty('--g',G);
 (async()=>{
  const q=new URLSearchParams(location.hash.slice(1));let D;
  try{const raw=await inflate(b64d(q.get('d')||''));const L=raw.split('\n');D={n:L[0],t:L.slice(1).filter(Boolean).map(l=>l.split('\t'))};if(!D.t.length)throw 0}catch(e){$('bad').hidden=false;return}
@@ -102,7 +104,7 @@ const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.im
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(S))}catch(e){}};save();
  const C=cellsOf(D,S.seed);
  $('ttl').textContent=D.n?`Tu cartón · ${D.n}`:'Tu cartón';
- const IX=ixOf(D,S.seed),real=C.map((x,i)=>x&&x[0]?i:-1).filter(i=>i>=0&&i!==12);
+ const IX=ixOf(D,S.seed),real=C.map((x,i)=>x&&x[0]?i:-1).filter(i=>i>=0&&i!==FREE);
  const topic='frambu-bingo-'+hash(q.get('d'));
  const full=()=>real.every(i=>S.m.includes(i));
  const winShow=()=>{$('win').hidden=!full();if(S.name&&!$('wName').value)$('wName').value=S.name};
