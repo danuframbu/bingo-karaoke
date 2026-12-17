@@ -166,7 +166,8 @@ body:not(.bingo) .b-only{display:none!important}
   <span class="note st ok" id="roomTag" style="margin:0" hidden></span>
   <span class="note" id="scrMsg" style="margin:0">Pantalla de la tele cerrada</span>
   <button id="bCel">Usar el celu</button>
-  <button class="go" id="bScreen">Abrir pantalla de la tele</button>
+  <button class="go" id="bFull" title="La tele ocupa toda esta pantalla y la música sigue sonando. Para salir: Esc o un clic.">Tele en pantalla completa</button>
+  <button id="bScreen" title="Abre la tele en otra ventana (por ejemplo, para arrastrarla al proyector)">Abrir en otra ventana</button>
  </div>
 </header>
 <main>
@@ -387,6 +388,12 @@ const kick=async c0=>{if(cur!==c0||cur.userPaused||!sp.pl)return;try{sp.pl.activ
 addEventListener('pointerdown',()=>{try{sp.pl?.activateElement?.()}catch(e){}},true);
 const tvOpen=()=>Date.now()-(lastSeen||0)<5000;
 addEventListener('pointerdown',()=>setTimeout(()=>{if(tvOpen())warm()},100),true);
+// Tele en pantalla completa DENTRO de esta página: así esta ventana nunca queda tapada y Chrome no silencia Spotify.
+$('bFull').onclick=()=>{try{sp.pl?.activateElement?.()}catch(e){}setTimeout(warm,100);let f=$('tvFull');
+ if(!f){f=document.createElement('div');f.id='tvFull';f.style.cssText='position:fixed;inset:0;z-index:9999;background:#000';
+  const i=document.createElement('iframe');i.src='pantalla.html#embed';i.allow='autoplay; fullscreen';i.style.cssText='border:0;width:100%;height:100%;display:block';f.append(i);document.body.append(f)}
+ const ok=f.requestFullscreen?f.requestFullscreen():null;if(ok)ok.catch(()=>{})};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)$('tvFull')?.remove()});
 $('bScreen').onclick=()=>{setTimeout(warm,100);const w=window.open('pantalla.html','karaoke-pantalla','popup,width=1280,height=720');if(!w)say('El navegador bloqueó la ventana. Permití las ventanas emergentes para esta página.');else w.focus()};
 
 /* ---------- letras ---------- */
@@ -996,7 +1003,7 @@ const listen=async()=>{clearTimeout(listen.t);try{ROOM.peer?.destroy()}catch(e){
   pr.on('error',e=>{ROOM.st=e.type==='peer-unavailable'?'no encuentro la compu con ese código':'error '+e.type;if(e.type==='peer-unavailable'){ROOM.alive=0;roomRender();setTimeout(dial,4000)}else if(['network','server-error','socket-error','socket-closed'].includes(e.type))retry(5000)});
  }};
 const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='lib/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
-const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
+const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=$('bFull').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
  {const ok=isRemote()?!!ROOM.conn?.open&&Date.now()-(ROOM.alive||0)<30000:ROOM.conns.size>0;$('roomTag').textContent=(isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…'))+(ok?'':` · sala ${ROOM.code.slice(-3)} · ${ROOM.st||'…'}`);$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
  const link=on?`${RED}#sala=${ROOM.code}&cid=${encodeURIComponent(sp.cid)}`:'';
  $('roomLink').hidden=$('roomQr').hidden=!on||isRemote();
