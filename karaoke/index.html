@@ -373,7 +373,17 @@ bc.onmessage=e=>{const m=e.data||{};if(m.type==='hello'||m.type==='alive'){lastS
 const scrStatus=()=>{const on=Date.now()-lastSeen<4000;$('scrMsg').textContent=on?'Pantalla de la tele abierta':'Pantalla de la tele cerrada';$('scrMsg').className='note'+(on?' st ok':'')};
 setInterval(scrStatus,2000);
 const say=m=>{$('nLine').innerHTML='<span>'+esc(m)+'</span>'};
-$('bScreen').onclick=()=>{const w=window.open('pantalla.html','karaoke-pantalla','popup,width=1280,height=720');if(!w)say('El navegador bloqueó la ventana. Permití las ventanas emergentes para esta página.');else w.focus()};
+/* «calentar» el sonido: Chrome no deja empezar a sonar una página que quedó tapada (por la ventana de la tele en pantalla
+   completa) si nunca sonó mientras se veía. Así que, con la página a la vista y después de un clic, hacemos sonar un tema
+   en silencio un segundo y lo pausamos. Después ya puede sonar aunque la tele la tape. */
+const warm=async()=>{if(sp.warm||!spOn()||cur||isRemote()||document.hidden)return;sp.warm=1;
+ const uri=[...S.queue,...S.done].map(x=>x.uri).find(u=>/^spotify:track:/.test(u||''))||'spotify:track:4uLU6hMCjMI75M1A2tKUQC';
+ try{sp.pl.activateElement?.();await sp.pl.setVolume(0);sp.want=uri;await api('/me/player/play?device_id='+sp.dev,{method:'PUT',body:JSON.stringify({uris:[uri]})});
+  await new Promise(r=>setTimeout(r,1800));if(!cur){await sp.pl.pause().catch(()=>{});sp.want=null}}catch(e){sp.warm=0}
+ sp.pl.setVolume(S.vol/100).catch(()=>{})};
+const tvOpen=()=>Date.now()-(lastSeen||0)<5000;
+addEventListener('pointerdown',()=>setTimeout(()=>{if(tvOpen())warm()},100),true);
+$('bScreen').onclick=()=>{setTimeout(warm,100);const w=window.open('pantalla.html','karaoke-pantalla','popup,width=1280,height=720');if(!w)say('El navegador bloqueó la ventana. Permití las ventanas emergentes para esta página.');else w.focus()};
 
 /* ---------- letras ---------- */
 const parseLyr=txt=>{const out=[];let sync=false;
@@ -430,7 +440,7 @@ const spInit=async()=>{const qs=new URLSearchParams(location.search);
  if(isRemote()){spStatus('Spotify conectado. Desde el celu elegís las canciones; la música suena en la compu.',true);return}
  spStatus('Conectando el reproductor…');
  window.onSpotifyWebPlaybackSDKReady=()=>{const pl=new Spotify.Player({name:APP,getOAuthToken:cb=>spTok().then(cb).catch(()=>spStatus('Se venció la conexión: tocá Desconectar y volvé a conectar.')),volume:S.vol/100});
-  pl.addListener('ready',({device_id})=>{sp.dev=device_id;sp.pl=pl;spRender()});
+  pl.addListener('ready',({device_id})=>{sp.dev=device_id;sp.pl=pl;spRender();setTimeout(()=>{if(audioOk()&&tvOpen())warm()},800)});
   pl.addListener('not_ready',()=>{sp.dev=null;spStatus('El reproductor se desconectó. Recargá la página.')});
   pl.addListener('player_state_changed',x=>{if(!x)return;
    // Spotify a veces manda primero el estado del tema anterior (otra posición, pausado): si no es el tema que pedimos, lo ignoramos
