@@ -101,7 +101,6 @@ body.remote.bingo #now{order:-1}
 #ed h2{font-size:clamp(26px,3.4vw,38px);color:var(--lem)}
 .tabs{display:flex;gap:6px;margin:16px 0}
 .tabs button[aria-selected=true]{background:var(--pink);color:#fff}
-#roomQrBox .qrCap,.qrCap{color:#1a0010;font:800 13px Poppins,sans-serif;text-align:center;margin:0 0 8px;letter-spacing:.04em}
 #celuLock{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(18,0,8,.92);backdrop-filter:blur(8px)}#celuLock[hidden]{display:none}#celuLock .tap{max-width:520px}#celuLock h2{margin:0 0 8px}#clRoomQr svg{display:block;width:min(240px,60vw);height:auto}
 .tap{background:var(--pan);border-radius:24px;padding:24px;text-align:center}
 .tap .p{color:var(--mute);opacity:.7;font-size:20px;min-height:1.6em}
@@ -172,7 +171,7 @@ body:not(.bingo) .b-only{display:none!important}
   <button id="bScreen" title="Abre la tele en otra ventana (por ejemplo, para arrastrarla al proyector)">Abrir en otra ventana</button>
  </div>
 </header>
-<div id="celuLock" hidden><div class="tap"><h2 id="clH">Lo manejás desde el celu 📱</h2><p class="note" id="clP">Mientras el celu esté conectado, todo se elige y se toca desde ahí. Esta compu solo pone la música y la tele.</p><div id="clPair" hidden style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin:0 auto 16px"><div class="qrCap">📱 CONTROL REMOTO · NO ES UN CARTÓN</div><div id="clRoomQr" style="line-height:0"></div></div><button class="go big" id="clFull">Tele en pantalla completa</button><p><button id="clFree">Prefiero manejar desde la compu</button><button class="go big" id="clCelu" hidden>Manejar desde el celu</button><button id="clClose" hidden>Cerrar</button></p></div></div>
+<div id="celuLock" hidden><div class="tap"><h2 id="clH">Lo manejás desde el celu 📱</h2><p class="note" id="clP"></p><div id="clPair" hidden style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin:0 auto 16px"><div id="clRoomQr" style="line-height:0"></div></div><button class="go big" id="clFull">Tele en pantalla completa</button><p><button id="clFree">Prefiero manejar desde la compu</button><button class="go big" id="clCelu" hidden>Manejar desde el celu</button><button id="clClose" hidden>Cerrar</button></p></div></div>
 <main>
  <div class="col">
   <section class="box" id="now" aria-live="polite">
@@ -226,10 +225,10 @@ body:not(.bingo) .b-only{display:none!important}
    </div>
    <p class="note" id="bgMsg"></p>
    <div id="bgCards" hidden>
-    <h4 style="margin:16px 0 4px">🎟️ QR de los cartones (para los jugadores)</h4>
-    <p class="note" style="margin-top:0">Todos escanean el mismo QR y a cada uno le sale un cartón distinto en el celu.</p>
-    <div style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin-top:6px"><div class="qrCap">🎟️ CARTONES</div><div id="bgQr" style="line-height:0"></div></div>
-    <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="bgQrTv" style="width:22px;height:22px"> Mostrar el QR en la tele (grande antes de empezar, chiquito en un costado durante los temas)</label>
+    <h4 style="margin:16px 0 4px">Cartones</h4>
+    <p class="note" style="margin-top:0">Cada uno escanea este QR y le sale un cartón distinto.</p>
+    <div style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin-top:6px"><div id="bgQr" style="line-height:0"></div></div>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="bgQrTv" style="width:22px;height:22px"> Mostrar el QR en la tele</label>
     <div class="row"><label for="bgN">Cartones para imprimir</label><input type="number" id="bgN" min="1" max="400" value="20" style="width:90px;background:#fff;color:#1a0010;border:0;border-radius:12px;padding:10px;min-height:44px;font:inherit"><button id="bgPrint">Imprimir (4 por hoja)</button></div>
    </div>
   </section>
@@ -275,9 +274,9 @@ body:not(.bingo) .b-only{display:none!important}
     <p class="note">Usalo en la compu con Chrome o Edge: el navegador del celular no puede reproducir con Spotify.</p>
    </section>
    <section id="roomBox">
-    <h4>📱 El celu como control remoto (solo para vos)</h4>
-    <p class="note" style="margin-top:0" id="roomMsg">Dejá esta compu conectada a la tele y anotá a la gente desde el celu. La fila se comparte entre los dos.</p>
-    <div id="roomQrBox" style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin-top:10px" hidden><div class="qrCap">📱 CONTROL REMOTO · NO ES UN CARTÓN</div><div id="roomQr" style="line-height:0"></div></div>
+    <h4>Control remoto</h4>
+    <p class="note" style="margin-top:0" id="roomMsg">Dejá la compu con la tele y manejá todo desde el celu.</p>
+    <div id="roomQrBox" style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin-top:10px" hidden><div id="roomQr" style="line-height:0"></div></div>
     <p class="note" id="roomLink" hidden></p>
     <div class="row"><button class="go" id="bRoom">Conectar el celu</button><button id="bRoomOff" hidden>Desconectar el celu</button></div>
    </section>
@@ -1038,12 +1037,12 @@ const listen=async()=>{clearTimeout(listen.t);try{ROOM.peer?.destroy()}catch(e){
 const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='lib/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
 const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=$('bFull').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
  {const ok=isRemote()?!!ROOM.conn?.open&&Date.now()-(ROOM.alive||0)<30000:ROOM.conns.size>0;if(!isRemote()&&!ok)ROOM.free=0;const R_=isRemote();if(ok)ROOM.pair=0;const PAIR=!R_&&on&&!ok&&!!ROOM.pair;$('celuLock').hidden=R_?!(on&&ok&&ROOM.pc):!(PAIR||(on&&ok&&!ROOM.free));$('clPair').hidden=!PAIR;$('clClose').hidden=!PAIR;$('clFull').hidden=R_||PAIR;$('clFree').hidden=R_||PAIR;$('clCelu').hidden=!R_;
-  $('clH').textContent=R_?'Lo estás manejando desde la compu 💻':PAIR?'Conectá tu celu 📱':'Lo manejás desde el celu 📱';$('clP').textContent=R_?'Para que no se pisen, mientras se maneja desde la compu el celu queda en pausa.':PAIR?'Escaneá este código con la cámara del celu. Es tu control remoto (no es un cartón). Cuando se conecte, este cartel cambia solo.':'Tu celu ya está conectado como control remoto ✓ Desde ahí elegís y tocás todo; esta compu solo pone la música y la tele.';$('roomTag').textContent=(isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…'))+(ok?'':` · sala ${ROOM.code.slice(-3)} · ${ROOM.st||'…'}`);$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
+  $('clH').textContent=R_?'Lo estás manejando desde la compu 💻':PAIR?'Conectá tu celu':'Lo manejás desde el celu 📱';$('clP').textContent=R_?'Mientras manejás desde la compu, el celu queda en pausa.':PAIR?'Escaneá el código con la cámara del celu.':'Todo se maneja desde el celu. Esta compu pone la música y la tele.';$('roomTag').textContent=(isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…'))+(ok?'':` · sala ${ROOM.code.slice(-3)} · ${ROOM.st||'…'}`);$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
  const link=on?`${RED}#sala=${ROOM.code}&cid=${encodeURIComponent(sp.cid)}`:'';
  $('roomLink').hidden=$('roomQrBox').hidden=!on||isRemote();
- if(!on){$('roomMsg').textContent='Dejá esta compu conectada a la tele y anotá a la gente desde el celu. La fila se comparte entre los dos.';return}
+ if(!on){$('roomMsg').textContent='Dejá la compu con la tele y manejá todo desde el celu.';return}
  if(isRemote()){$('roomMsg').textContent='Este celu maneja la fila de la compu. Lo que anotes acá aparece allá y en la tele.';return}
- $('roomMsg').textContent='Escaneá el código con la cámara del celu (o abrí el link) y en el celu conectá tu Spotify. Después anotás a la gente desde ahí.';
+ $('roomMsg').textContent='Escaneá el código con la cámara del celu y conectá Spotify ahí.';
  $('roomLink').innerHTML=`<a href="${esc(link)}" target="_blank" rel="noopener">Link para el celu</a>`;
  try{await qrLib();const q=qrcode(0,'M');q.addData(link);q.make();$('roomQr').innerHTML=$('clRoomQr').innerHTML=q.createSvgTag({cellSize:5,margin:2})}catch(e){$('roomQr').hidden=true}};
 $('bRoom').onclick=()=>{ROOM.code=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');try{localStorage.setItem(K+':sala',ROOM.code)}catch(e){}listen();syncQ();lastNow='';pubNow();roomRender();$('cfg').open=true};
