@@ -132,8 +132,9 @@ setInterval(()=>bc.postMessage({type:'alive'}),1500);
 setInterval(()=>{if(Date.now()-lastMsg>8000)bc.postMessage({type:'hello'})},4000);
 bc.onmessage=e=>{const m=e.data||{};lastMsg=Date.now();
  if(m.type==='state'){st=m;show()}else if(m.type==='t'){tm=m;$('paused').style.display=st.mode==='sing'&&m.paused&&m.pos>0.5?'block':'none'}};
-document.body.onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.()};
-document.addEventListener('fullscreenchange',()=>{$('hint').hidden=!!document.fullscreenElement});
+const EMB=window.top!==window;if(EMB)$('hint').hidden=true;
+document.body.onclick=()=>{if(EMB){try{top.document.exitFullscreen()}catch(e){}return}if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.()};
+document.addEventListener('fullscreenchange',()=>{$('hint').hidden=EMB||!!document.fullscreenElement});
 const nextList=(n,label)=>n.length?`<div>${label} <b>${esc(n[0])}</b></div>${n.length>1?`<div class="lst">Después: ${n.slice(1,5).map(esc).join(' · ')}</div>`:''}`:'';
 /* ---------- fondo ---------- */
 const FDB=()=>new Promise((ok,ko)=>{const r=indexedDB.open('frambu-fondos',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
