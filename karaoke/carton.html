@@ -112,7 +112,7 @@ const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.im
   try{await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='lib/peerjs.min.js';sc.onload=res;sc.onerror=rej;document.head.append(sc)})}catch(e){}
   const opts=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?{host:location.hostname,port:9000,path:'/pj',debug:0}:{debug:0};
   for(let k=0;k<3&&!ok&&window.Peer;k++){ok=await new Promise(res=>{let pr;try{pr=new Peer(opts)}catch(e){return res(false)}const end=v=>{clearTimeout(to);try{pr.destroy()}catch(e){}res(v)};const to=setTimeout(()=>end(false),9000);
-   pr.on('error',()=>end(false));pr.on('open',()=>{const c=pr.connect(topic,{reliable:true});c.on('open',()=>c.send(msg));c.on('data',d=>{if(d?.t==='got')end(true)});c.on('error',()=>end(false))})})}
+   pr.on('error',()=>end(false));pr.on('open',()=>{const c=pr.connect(topic,{serialization:'json'});c.on('open',()=>c.send(msg));c.on('data',d=>{if(d?.t==='got')end(true)});c.on('error',()=>end(false))})})}
   $('wMsg').textContent=ok?'¡Listo! Ya le llegó a la anfitriona. Mirá la tele.':'No pude avisar (¿sin internet?). ¡Gritá BINGO!'
   setTimeout(()=>{$('wGo').disabled=false},8000)};
  const draw=()=>{winShow();$('card').innerHTML=C.map((x,i)=>x?`<button class="cell${S.m.includes(i)?' on':''}" data-i="${i}" aria-pressed="${S.m.includes(i)}">${esc(x[0])}${x[1]?`<em>${esc(x[1])}</em>`:''}</button>`:'<div class="cell free">★<br>LIBRE</div>').join('')};

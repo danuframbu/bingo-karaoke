@@ -965,25 +965,25 @@ const onMsg=async d=>{if(!d||d.from===DEV)return;
  else if(d.t==='cmd'&&d.v>T0-5000&&!isRemote()&&!spOn()){send({t:'ack',msg:sp.tok?'En la compu, Spotify todavía no está listo. Recargá la página de la compu y tocala una vez.':'En la compu, Spotify no está conectado. Conectalo en Configuración de la compu.'})}
  else if(d.t==='cmd'&&d.v>T0-5000&&!isRemote()&&spOn()){if(d.c==='next'&&!S.queue.length&&!cur)send({t:'ack',msg:'La compu no tiene temas preparados. Tocá «Preparar el bingo».'});else send({t:'ack'});if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}else if(d.c==='rev')$('bRev').onclick();else if(d.c==='keep')$('bKeep').onclick();else if(d.c==='pause')$('bPause').onclick();else if(d.c==='endbingo')endBingo();else if(d.c==='bgcont')winClose();else if(d.c==='hay')$('bHay').onclick();else if(/^chk:\d+$/.test(d.c)){$('bwNum').value=d.c.slice(4);chkPaper()}}};
 const listen=async()=>{clearTimeout(listen.t);try{ROOM.peer?.destroy()}catch(e){}ROOM.peer=null;ROOM.conns.clear();ROOM.conn=null;if(!ROOM.code)return;
- try{await peerLib()}catch(e){return}const code=ROOM.code,retry=ms=>{clearTimeout(listen.t);listen.t=setTimeout(()=>{if(ROOM.code===code)listen()},ms)};
+ ROOM.st='cargando';try{await peerLib()}catch(e){ROOM.st='no cargó la librería';roomRender();return}const code=ROOM.code,retry=ms=>{clearTimeout(listen.t);listen.t=setTimeout(()=>{if(ROOM.code===code)listen()},ms)};
  if(!isRemote()){// la compu: recibe a los celus
   const pr=ROOM.peer=new Peer(hostId(),peerOpts());
   pr.on('connection',c=>{c.on('open',()=>{ROOM.conns.add(c);ROOM.alive=Date.now();roomRender()});c.on('data',d=>onMsg(d));c.on('close',()=>{ROOM.conns.delete(c);roomRender()});c.on('error',()=>ROOM.conns.delete(c))});
   pr.on('disconnected',()=>{try{pr.reconnect()}catch(e){}});
-  pr.on('error',e=>{if(e.type==='unavailable-id'){ROOM.err='Este código ya está abierto en otra pestaña o compu. Cerrala, o tocá «Desconectar el celu» y conectalo de nuevo.';roomRender()}if(['network','server-error','socket-error','socket-closed','unavailable-id'].includes(e.type))retry(5000)});
-  pr.on('open',()=>{ROOM.err='';roomRender()});
+  pr.on('error',e=>{ROOM.st='error '+e.type;roomRender();if(e.type==='unavailable-id'){ROOM.err='Este código ya está abierto en otra pestaña o compu. Cerrala, o tocá «Desconectar el celu» y conectalo de nuevo.';roomRender()}if(['network','server-error','socket-error','socket-closed','unavailable-id'].includes(e.type))retry(5000)});
+  pr.on('open',()=>{ROOM.err='';ROOM.st='servidor ok';roomRender()});
  }else{// el celu: se conecta a la compu
   const pr=ROOM.peer=new Peer(peerOpts());
-  const dial=()=>{if(ROOM.peer!==pr||pr.destroyed)return;const c=pr.connect(hostId(),{reliable:true});
-   const to=setTimeout(()=>{if(!c.open){try{c.close()}catch(e){}dial()}},8000);
-   c.on('open',()=>{clearTimeout(to);ROOM.conn=c;sendTo(c,{t:'hello',v:Date.now(),from:DEV})});c.on('data',d=>onMsg(d));
+  const dial=()=>{if(ROOM.peer!==pr||pr.destroyed)return;ROOM.st='llamando a la compu';roomRender();const c=pr.connect(hostId(),{serialization:'json'});
+   const to=setTimeout(()=>{if(!c.open){ROOM.st='la compu no contesta (red)';roomRender();try{c.close()}catch(e){}dial()}},8000);
+   c.on('open',()=>{clearTimeout(to);ROOM.conn=c;ROOM.st='conectado';sendTo(c,{t:'hello',v:Date.now(),from:DEV})});c.on('data',d=>onMsg(d));
    c.on('close',()=>{if(ROOM.conn===c)ROOM.conn=null;roomRender();setTimeout(dial,2000)})};
   pr.on('open',dial);pr.on('disconnected',()=>{try{pr.reconnect()}catch(e){}});
-  pr.on('error',e=>{if(e.type==='peer-unavailable'){ROOM.alive=0;roomRender();setTimeout(dial,4000)}else if(['network','server-error','socket-error','socket-closed'].includes(e.type))retry(5000)});
+  pr.on('error',e=>{ROOM.st=e.type==='peer-unavailable'?'no encuentro la compu con ese código':'error '+e.type;if(e.type==='peer-unavailable'){ROOM.alive=0;roomRender();setTimeout(dial,4000)}else if(['network','server-error','socket-error','socket-closed'].includes(e.type))retry(5000)});
  }};
 const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='lib/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
 const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
- {const ok=isRemote()?!!ROOM.conn?.open&&Date.now()-(ROOM.alive||0)<30000:ROOM.conns.size>0;$('roomTag').textContent=isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…');$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
+ {const ok=isRemote()?!!ROOM.conn?.open&&Date.now()-(ROOM.alive||0)<30000:ROOM.conns.size>0;$('roomTag').textContent=(isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…'))+(ok?'':` · sala ${ROOM.code.slice(-3)} · ${ROOM.st||'…'}`);$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
  const link=on?`${RED}#sala=${ROOM.code}&cid=${encodeURIComponent(sp.cid)}`:'';
  $('roomLink').hidden=$('roomQr').hidden=!on||isRemote();
  if(!on){$('roomMsg').textContent='Dejá esta compu conectada a la tele y anotá a la gente desde el celu. La fila se comparte entre los dos.';return}
