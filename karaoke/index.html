@@ -804,7 +804,7 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bf
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const bg=BINGO(),wait=bg?0:COUNT;if(bg&&S.vozBg!=='latido')bgSnd();
+ const bg=BINGO(),wait=bg?(S.vozBg==='latido'?2.6:0):COUNT;// bingo con latido: 3 latidos de respiro antes del tema (y siguen mientras Spotify carga)if(bg&&S.vozBg!=='latido')bgSnd();
  const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+wait*1000,userPaused:false,started:false,bg:bgPick(it),bingo:bg,n:bg?S.done.filter(x=>x.bingo).length+1:0,reveal:false};
  renderQueue();renderNow();pub();if(!bg)voz('a');else beatRun(me);
  const prep=(async()=>{const p=parseLyr(await getLyr(it));if(cur!==me)return;
@@ -971,8 +971,8 @@ const peerOpts=()=>/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?{host:lo
 const sendTo=(c,o)=>{try{if(c?.open){c.send(o);return true}}catch(e){}return false};
 const send=async o=>{if(!ROOM.code)return false;const m={...o,v:Date.now(),from:DEV};
  if(isRemote())return sendTo(ROOM.conn,m);let any=false;ROOM.conns.forEach(c=>{any=sendTo(c,m)||any});return any};
-const slim=x=>({id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
-const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:S.done.slice(-10).map(slim),bgD:S.bgD||'',bgV:S.bgV||0,bgL:S.bgList||[],bgB:S.bgB??null})};
+const slim=x=>({bingo:x.bingo||undefined,id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
+const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:[...S.done.filter(x=>x.bingo),...S.done.filter(x=>!x.bingo).slice(-10)].map(slim),bgD:S.bgD||'',bgV:S.bgV||0,bgL:S.bgList||[],bgB:S.bgB??null})};
 const syncQ=()=>{if(!ROOM.code||applying)return;clearTimeout(syncQ.t);syncQ.t=setTimeout(sendQ,250)};
 let lastNow='';
 const pubNow=()=>{if(!ROOM.code||isRemote())return;const c=cur,wl=c?.clipEnd&&c.w0?c.clipEnd-(c.clipFrom||0)+1.5-(performance.now()-c.w0-(c.wp||0))/1000:null;
