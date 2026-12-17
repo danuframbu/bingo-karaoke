@@ -35,6 +35,8 @@ h1,h2{font-family:Poppins,sans-serif;font-weight:800;margin:0;line-height:1.05;l
 .next .lst{color:var(--mute);font-size:.8em}
 #cWho{font-size:clamp(56px,10vw,160px);color:#fff}
 #cSong{font-size:clamp(22px,2.8vw,44px);color:var(--mute);margin-top:1vh;font-weight:500}
+#count.intro #cWho{animation:introPop 1.1s cubic-bezier(.2,1.4,.4,1) both,introGlow 1.6s ease-in-out 1.1s infinite alternate}#count.intro #cSong{animation:introUp .8s .5s ease-out both}#count.intro #cNum{display:none}
+@keyframes introPop{0%{transform:scale(.2) rotate(-6deg);opacity:0}100%{transform:none;opacity:1}}@keyframes introUp{0%{transform:translateY(3vh);opacity:0}100%{transform:none;opacity:1}}@keyframes introGlow{to{transform:scale(1.05);color:var(--lem)}}
 #cNum{font:800 clamp(90px,17vw,260px)/1 Poppins,sans-serif;color:var(--lem);margin-top:3vh}
 #cNum.wait{animation:cPulse 1.1s ease-in-out infinite}
 @keyframes cPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.1);opacity:.75}}
@@ -155,7 +157,7 @@ const show=()=>{{const w=st.win;$('win').hidden=!w;if(w){$('win').classList.togg
  ['idle','count','s','end'].forEach(v=>$(v).classList.toggle('on',v===(st.mode==='sing'?'s':st.mode)));
  if(st.mode!=='sing')$('paused').style.display='none';
  if(st.mode==='idle'){$('iSub').textContent=st.bingo?(st.over?'¡Terminó el bingo!':'Bingo musical · ¡Preparen sus cartones!'):'¡Anotate para cantar!';$('iNext').innerHTML=st.bingo?'':nextList(st.next||[],'Sigue')}
- if(st.mode==='count'){$('cTop').textContent=st.bingo?'Bingo musical':'Ahora canta';if(st.bingo){$('cWho').textContent='Tema '+(st.n||'');$('cSong').textContent='¿La tenés en tu cartón?'}else{$('cWho').textContent=st.who||st.title;$('cSong').textContent=st.who?`${st.title} · ${st.artist}`:st.artist}}
+ if(st.mode==='count'){$('cTop').textContent=st.bingo?'Bingo musical':'Ahora canta';$('count').classList.toggle('intro',!!st.intro);if(st.bingo&&st.intro){$('cWho').textContent='¡Arranca el bingo!';$('cSong').textContent='Cartones en mano… ¡que suene la música!'}else if(st.bingo){$('cWho').textContent='Tema '+(st.n||'');$('cSong').textContent='¿La tenés en tu cartón?'}else{$('cWho').textContent=st.who||st.title;$('cSong').textContent=st.who?`${st.title} · ${st.artist}`:st.artist}}
  if(st.mode==='sing'){$('sWho').innerHTML=st.who?`Canta <b>${esc(st.who)}</b> · ${esc(st.title)}`:`<b>${esc(st.title)}</b> · ${esc(st.artist)}`;
   if(st.bingo)$('sWho').innerHTML=st.title?`<b>${esc(st.title)}</b> · ${esc(st.artist)}`:`Tema <b>${st.n||''}</b> · ¿La tenés en tu cartón?`;
   $('sNext').innerHTML=!st.bingo&&st.next?.length?`Sigue: <b>${esc(st.next[0])}</b>`:'';$('s').classList.toggle('plain',!st.sync);lastKey=''}

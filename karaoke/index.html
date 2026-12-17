@@ -204,6 +204,8 @@ body:not(.bingo) .b-only{display:none!important}
    <p class="note" style="margin-top:0">Elegí la fiesta y tocá «Preparar el bingo»: aparece el QR para que cada uno saque su cartón. Después, con «Empezar el bingo», los temas pasan mezclados y solos. En la tele no aparecen nombres y el título queda oculto hasta que toques «Mostrar el tema». La letra se ve igual, para acompañar.</p>
    <label class="lbl" for="bgPl">Fiesta</label>
    <select id="bgPl"></select>
+   <label class="lbl" for="bgPpl">Cuántos somos, más o menos</label>
+   <select id="bgPpl" style="width:auto"></select>
    <label class="lbl" for="bgDur">Cuánto suena cada tema</label>
    <select id="bgDur"><option value="auto">Según cuánto quiero que dure el bingo</option><option value="20">20 segundos</option><option value="30">30 segundos</option><option value="45">45 segundos</option><option value="60">1 minuto</option><option value="0">Entero</option><option value="-1">Lo paso yo a mano</option></select>
    <div id="bgMinBox"><label class="lbl" for="bgMin">Cuánto quiero que dure el bingo</label>
@@ -367,7 +369,7 @@ let bgNow=()=>null,bgPick=()=>null;
 const BINGO=()=>S.modo==='bingo';
 const pub=()=>{const base={type:'state',size:S.size,next:BINGO()?[]:S.queue.slice(0,5).map(x=>x.who),bg:bgNow(),bingo:BINGO(),qr:BINGO()&&S.qrTv!==false?QRSVG:'',over:BINGO()&&!cur&&!S.queue.length&&S.done.some(x=>x.bingo),win:BINGO()?S.win||null:null};
  if(!cur)bc.postMessage({...base,mode:'idle'});
- else bc.postMessage({...base,mode:cur.mode,who:cur.bingo?'':cur.it.who,title:cur.bingo&&!cur.reveal?'':cur.it.title,artist:cur.bingo&&!cur.reveal?'':cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i,n:cur.n,cF:cur.clipFrom,cE:cur.clipEnd});
+ else bc.postMessage({...base,mode:cur.mode,who:cur.bingo?'':cur.it.who,title:cur.bingo&&!cur.reveal?'':cur.it.title,artist:cur.bingo&&!cur.reveal?'':cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i,n:cur.n,intro:!!cur.intro,cF:cur.clipFrom,cE:cur.clipEnd});
  pubT()};
 const pubT=()=>{if(cur&&cur.eng)bc.postMessage({type:'t',pos:cur.eng.now()+cur.off,at:Date.now(),paused:cur.eng.paused(),i:cur.i,wl:cur.clipEnd&&cur.w0&&!cur.userPaused?cur.clipEnd-(cur.clipFrom||0)+1.5-(performance.now()-cur.w0-(cur.wp||0))/1000:null})};
 bc.onmessage=e=>{const m=e.data||{};if(m.type==='hello'||m.type==='alive'){lastSeen=Date.now();scrStatus();if(m.type==='hello')pub()}};
@@ -597,6 +599,8 @@ const modeShow=()=>{const b=BINGO();document.body.classList.toggle('bingo',b);$(
 const setMode=m=>{if(m===S.modo)return;if(cur)endAll();S.modo=m;save();modeShow();renderQueue();renderNow();pub()};
 $('mK').onclick=()=>setMode('karaoke');$('mB').onclick=()=>setMode('bingo');
 $('bgDur').value=S.bgDur;$('bgFrom').value=S.bgFrom;
+if(S.bgPpl===undefined)S.bgPpl='10';$('bgPpl').innerHTML=[2,4,6,8,10,12,15,20,25,30,40,50,60,80,100].map(v=>`<option value="${v}">${v} personas</option>`).join('');$('bgPpl').value=S.bgPpl;$('bgN').value=Math.min(400,(+S.bgPpl||10)+2);
+$('bgPpl').onchange=e=>{S.bgPpl=e.target.value;$('bgN').value=Math.min(400,+S.bgPpl+2);save();bgEst()};
 $('bgMin').value=S.bgMin;$('bgDur').onchange=e=>{S.bgDur=e.target.value;save();bgEst()};$('bgMin').onchange=e=>{S.bgMin=e.target.value;save();bgEst()};$('bgFrom').onchange=e=>{S.bgFrom=e.target.value;save()};
 $('bgPl').onchange=e=>{S.bgPl=e.target.value;save();bgEst()};
 // Revisar arranques de toda la fiesta (una vez, antes del evento)
@@ -650,7 +654,15 @@ const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').repla
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
  $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo».`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
 window.__bingoLoad=bingoLoad;
-const GAP=1.5;
+const GAP=1.5,gap=()=>S.vozBg==='latido'?4.5:GAP;// pausa real entre temas (latidos + carga de Spotify)
+/* Simulación: con N temas y P cartones de 24 temas al azar, en qué tema sale la primera línea y el primer cartón lleno (mediana) */
+const SIM={};const bgSim=(n,P)=>{const k=n+'|'+P;if(SIM[k])return SIM[k];n=Math.max(25,n);P=Math.max(1,P);const L1=[],F=[];
+ const lines=[];for(let i=0;i<5;i++){lines.push([0,1,2,3,4].map(j=>i*5+j));lines.push([0,1,2,3,4].map(j=>j*5+i))}lines.push([0,6,12,18,24],[4,8,12,16,20]);
+ const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+ for(let t=0;t<300;t++){const ord=sh([...Array(n).keys()]),pos=new Array(n);ord.forEach((s,i)=>pos[s]=i);let l=1e9,f=1e9;
+  for(let p=0;p<P;p++){const c=sh([...Array(n).keys()]).slice(0,24);c.splice(12,0,-1);const tm=c.map(s=>s<0?-1:pos[s]);
+   f=Math.min(f,Math.max(...tm));for(const ln of lines)l=Math.min(l,Math.max(...ln.map(i=>tm[i])))}L1.push(l+1);F.push(f+1)}
+ const md=a=>a.sort((x,y)=>x-y)[a.length>>1];return SIM[k]={line:md(L1),full:md(F)}};
 // Dónde arranca cada tema en el bingo: busca el estribillo con la letra sincronizada (las líneas que más se repiten)
 const bgStart=(L,dur)=>{const m=S.bgFrom,n=x=>(x||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9ñ ]/g,'').replace(/\s+/g,' ').trim();
  if(m==='0')return{from:0};
@@ -670,12 +682,12 @@ const bgStart=(L,dur)=>{const m=S.bgFrom,n=x=>(x||'').toLowerCase().normalize('N
  return{from:f,end:Math.min(nx,sung[z].t+8)+1}};
 const bgN=()=>{const q=S.queue.length+S.done.filter(x=>x.bingo).length+(cur&&cur.bingo?1:0);if(q)return q;
  const p=PL.find(x=>x.id===S.bgPl);return p?.tracks?.total||p?.items?.total||45};
-const clipSec=()=>S.bgDur==='auto'?Math.max(10,Math.min(120,Math.round((+S.bgMin||20)*60/(0.91*bgN())-GAP))):+S.bgDur;
+const clipSec=()=>S.bgDur==='auto'?Math.max(10,Math.min(120,Math.round((+S.bgMin||20)*60/bgSim(bgN(),+S.bgPpl||10).full-gap()))):+S.bgDur;
 const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),c=clipSec(),el=$('bgEst');
  if(S.bgDur==='-1'){el.textContent='Vos decidís cuándo pasa cada tema, así que la duración depende de vos.';return}
  if(c<=0){el.textContent=`${n} temas enteros: el bingo dura bastante (más de una hora con una fiesta completa).`;return}
- const per=c+GAP,m=x=>Math.max(1,Math.round(x/60));
- el.textContent=`${n} temas, ${c} segundos cada uno: la primera línea sale cerca del minuto ${m(0.33*n*per)} y el cartón lleno cerca del minuto ${m(0.91*n*per)}.`+(a&&c===10?' (Con tantos temas no llega: 10 segundos es lo mínimo.)':'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
+ const per=c+gap(),m=x=>Math.max(1,Math.round(x/60)),P=+S.bgPpl||10,r=bgSim(n,P);
+ el.textContent=`Con unas ${P} personas y ${n} temas, cada tema suena ${c} segundos: la primera línea sale cerca del minuto ${m(r.line*per)} (tema ${r.line}) y el primer cartón lleno cerca del minuto ${m(r.full*per)} (tema ${r.full}). Si hay más personas, sale un poco antes.`+(a&&c===10?' (Con tantos temas no llega: 10 segundos es lo mínimo.)':'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
 /* «Terminar el bingo»: pide un segundo toque para confirmar (sin ventanitas), corta la música y vacía los temas que faltaban */
 const endBingo=()=>{S.win=null;if(cur){stopCur();if(cur.mode==='sing')S.done.push({...cur.it,bingo:true});cur=null}S.queue=[];save();renderQueue();renderNow();pub()};
 /* ---------- ¡BINGO! desde el cartón del celu (conexión directa) o a mano (cartones de papel) ---------- */
@@ -796,7 +808,7 @@ const stopCur=()=>{if(!cur)return;clearTimeout(cur.tm);try{cur.eng?.stop()}catch
 let AC=null;const thump=(t,v)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(45,t+.16);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.25)};
 const beat1=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume?.();const t=AC.currentTime+.02,v=Math.max(.25,S.vol/100)*.9;thump(t,v);thump(t+.24,v*.7)}catch(e){}};
-const beatRun=me=>{if(S.vozBg!=='latido')return;let n=0;const go=()=>{if(cur!==me||me.mode!=='count'||n++>12)return;beat1();setTimeout(go,850)};go()};
+const beatRun=me=>{if(S.vozBg!=='latido')return;let n=0;const go=()=>{if(cur!==me||me.mode!=='count'||n++>20)return;me.lb=performance.now();beat1();setTimeout(go,850)};go()};
 const bgSnd=force=>{if(S.vozBg==='latido'){if(force)beat1();return}const a=VOZ[S.vozBg];if(!a||(!S.voz&&!force))return;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
 const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bfStop();bfRender()}
  if(cur){stopCur();if(cur.mode==='sing')S.done.push(cur.bingo?{...cur.it,bingo:true}:cur.it)}
@@ -804,18 +816,23 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bf
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const bg=BINGO(),wait=bg?(S.vozBg==='latido'?2.6:0):COUNT;// bingo con latido: 3 latidos de respiro antes del tema (y siguen mientras Spotify carga)if(bg&&S.vozBg!=='latido')bgSnd();
+ const bg=BINGO(),first=bg&&!S.done.some(x=>x.bingo),INTRO=4.2,wait=bg?(S.vozBg==='latido'?2.6:0)+(first?INTRO:0):COUNT;// 1.er tema del bingo: presentación «Let the music PLAY!» + aplausos, después los latidos// bingo con latido: 3 latidos de respiro antes del tema (y siguen mientras Spotify carga)if(bg&&S.vozBg!=='latido')bgSnd();
  const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+wait*1000,userPaused:false,started:false,bg:bgPick(it),bingo:bg,n:bg?S.done.filter(x=>x.bingo).length+1:0,reveal:false};
- renderQueue();renderNow();pub();if(!bg)voz('a');else beatRun(me);
+ if(first){me.intro=true;setTimeout(()=>{if(cur!==me)return;me.intro=false;pub();beatRun(me)},INTRO*1000)}
+ renderQueue();renderNow();pub();if(!bg||first)voz('a');if(bg&&!first)beatRun(me);
  const prep=(async()=>{const p=parseLyr(await getLyr(it));if(cur!==me)return;
   if(!p.L.length)Object.assign(p,{sync:false,L:[{t:null,x:'No encontré la letra de esta canción.'},{t:null,x:'¡A cantar de memoria!'}]});
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
  await Promise.all([prep,new Promise(r=>me.tm=setTimeout(r,wait*1000))]);
  if(cur!==me||!me.eng)return;
  let from=0;if(bg){const cs=S.bf?.[it.uri]!=null&&S.bgFrom!=='0'?{from:S.bf[it.uri]}:bgStart(me.sync?me.L:[],it.dur||0);from=it.dur?Math.min(cs.from,Math.max(0,it.dur-45)):cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+25));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
- try{me.eng.vol(S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
+ const mute=bg&&me.eng.kind==='sp';// bingo: Spotify arranca en silencio y se sube junto con la letra, para que todo aparezca a la vez
+ try{me.eng.vol(mute?0:S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
  // esperar a que Spotify de verdad empiece a sonar (así la letra no arranca antes que la música)
  if(me.eng.kind==='sp'){const t0=performance.now();while(cur===me&&!me.started&&performance.now()-t0<6000)await new Promise(r=>setTimeout(r,80))}
+ if(mute){const t1=performance.now();while(cur===me&&performance.now()-t1<1400)await new Promise(r=>setTimeout(r,50));// que el audio ya esté fluyendo
+  if(S.vozBg==='latido')while(cur===me&&me.lb&&performance.now()-me.lb<620)await new Promise(r=>setTimeout(r,30));// cerrar justo después de un latido
+  if(cur===me){me.eng.vol(S.vol/100);if(me.clipEnd)me.clipEnd+=(performance.now()-t1)/1000}}
  if(cur!==me)return;me.mode='sing';me.w0=performance.now();me.wp=0;renderNow();pub();
  if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};// adelanta la letra del que sigue
 const AUTO_WAIT=8;
@@ -972,14 +989,14 @@ const sendTo=(c,o)=>{try{if(c?.open){c.send(o);return true}}catch(e){}return fal
 const send=async o=>{if(!ROOM.code)return false;const m={...o,v:Date.now(),from:DEV};
  if(isRemote())return sendTo(ROOM.conn,m);let any=false;ROOM.conns.forEach(c=>{any=sendTo(c,m)||any});return any};
 const slim=x=>({bingo:x.bingo||undefined,id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
-const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',seq:S.seq,queue:S.queue.map(slim),done:[...S.done.filter(x=>x.bingo),...S.done.filter(x=>!x.bingo).slice(-10)].map(slim),bgD:S.bgD||'',bgV:S.bgV||0,bgL:S.bgList||[],bgB:S.bgB??null})};
+const sendQ=()=>{syncQ.t=0;ROOM.ver=Date.now();return send({t:'q',modo:S.modo,seq:S.seq,queue:S.queue.map(slim),done:[...S.done.filter(x=>x.bingo),...S.done.filter(x=>!x.bingo).slice(-10)].map(slim),bgD:S.bgD||'',bgV:S.bgV||0,bgL:S.bgList||[],bgB:S.bgB??null})};
 const syncQ=()=>{if(!ROOM.code||applying)return;clearTimeout(syncQ.t);syncQ.t=setTimeout(sendQ,250)};
 let lastNow='';
 const pubNow=()=>{if(!ROOM.code||isRemote())return;const c=cur,wl=c?.clipEnd&&c.w0?c.clipEnd-(c.clipFrom||0)+1.5-(performance.now()-c.w0-(c.wp||0))/1000:null;
  const n=c?{mode:c.mode,who:c.it.who,title:c.it.title,artist:c.it.artist,bingo:!!c.bingo,n:c.n,reveal:!!c.reveal,paused:!!c.userPaused,end:wl!=null&&!c.userPaused?Math.round(Date.now()+wl*1000):null,left:wl!=null?Math.round(wl):null,act:audioOk(),win:S.win||null}:{act:audioOk(),win:S.win||null};const k=JSON.stringify({...n,left:null,end:n.end?Math.round(n.end/4000):null});if(k===lastNow)return;lastNow=k;send({t:'now',now:n})};
 const cmd=async c=>{if(!ROOM.conn?.open){say('El celu no está conectado a la compu. Fijate que Frambu\'s esté abierta en la compu (con «Conectar el celu») y que los dos tengan internet. Si sigue, escaneá el QR de nuevo.');return}if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd',c});$('nState').textContent='Enviado a la compu…';clearTimeout(cmd.t);cmd.t=setTimeout(()=>say('La compu no respondió. Probá de nuevo en unos segundos.'),6000)};
 const onMsg=async d=>{if(!d||d.from===DEV)return;
- if(d.t==='q'&&(isRemote()||d.v>ROOM.ver)){ROOM.ver=d.v;applying=true;S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)){S.bgD=d.bgD;S.bgV=d.bgV;S.bgList=d.bgL||[];S.bgB=d.bgB;bgCardsShow()}else if(d.bgV===S.bgV&&d.bgB!=null&&S.bgB==null)S.bgB=d.bgB;save();applying=false;renderQueue();renderNow();pub()}
+ if(d.t==='q'&&(isRemote()||d.v>ROOM.ver)){ROOM.ver=d.v;applying=true;if(isRemote()&&d.modo&&d.modo!==S.modo){S.modo=d.modo;modeShow()}S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)){S.bgD=d.bgD;S.bgV=d.bgV;S.bgList=d.bgL||[];S.bgB=d.bgB;bgCardsShow()}else if(d.bgV===S.bgV&&d.bgB!=null&&S.bgB==null)S.bgB=d.bgB;save();applying=false;renderQueue();renderNow();pub()}
  else if(d.t==='now'){RN=d.now;clearTimeout(cmd.t);if(isRemote())renderNow()}
  else if(d.t==='hello'&&!isRemote()){sendQ();lastNow='';pubNow();send({t:'alive'})}
  else if(d.t==='alive'||d.t==='ack'){ROOM.alive=Date.now();if(isRemote())roomRender();if(d.t==='ack'){clearTimeout(cmd.t);if(d.msg)say(d.msg)}}
