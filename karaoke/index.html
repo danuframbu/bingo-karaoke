@@ -975,9 +975,9 @@ const listen=async()=>{clearTimeout(listen.t);try{ROOM.peer?.destroy()}catch(e){
  }else{// el celu: se conecta a la compu
   const pr=ROOM.peer=new Peer(peerOpts());
   const dial=()=>{if(ROOM.peer!==pr||pr.destroyed)return;ROOM.st='llamando a la compu';roomRender();const c=pr.connect(hostId(),{serialization:'json'});
-   const to=setTimeout(()=>{if(!c.open){ROOM.st='la compu no contesta (red)';roomRender();try{c.close()}catch(e){}dial()}},8000);
+   const to=setTimeout(()=>{if(!c.open&&ROOM.conn!==c){ROOM.st='la compu no contesta (red)';roomRender();try{c.close()}catch(e){}dial()}},25000);// por internet (sin el mismo wifi) puede tardar
    c.on('open',()=>{clearTimeout(to);ROOM.conn=c;ROOM.st='conectado';sendTo(c,{t:'hello',v:Date.now(),from:DEV})});c.on('data',d=>onMsg(d));
-   c.on('close',()=>{if(ROOM.conn===c)ROOM.conn=null;roomRender();setTimeout(dial,2000)})};
+   c.on('close',()=>{if(ROOM.conn===c){ROOM.conn=null;roomRender();setTimeout(dial,2000)}})};
   pr.on('open',dial);pr.on('disconnected',()=>{try{pr.reconnect()}catch(e){}});
   pr.on('error',e=>{ROOM.st=e.type==='peer-unavailable'?'no encuentro la compu con ese código':'error '+e.type;if(e.type==='peer-unavailable'){ROOM.alive=0;roomRender();setTimeout(dial,4000)}else if(['network','server-error','socket-error','socket-closed'].includes(e.type))retry(5000)});
  }};
