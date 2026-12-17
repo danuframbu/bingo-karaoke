@@ -101,6 +101,7 @@ body.remote.bingo #now{order:-1}
 #ed h2{font-size:clamp(26px,3.4vw,38px);color:var(--lem)}
 .tabs{display:flex;gap:6px;margin:16px 0}
 .tabs button[aria-selected=true]{background:var(--pink);color:#fff}
+#celuLock{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(18,0,8,.92);backdrop-filter:blur(8px)}#celuLock[hidden]{display:none}#celuLock .tap{max-width:520px}#celuLock h2{margin:0 0 8px}#clQr svg{display:block;width:min(220px,60vw);height:auto;margin:0 auto 16px;background:#fff;border-radius:12px}
 .tap{background:var(--pan);border-radius:24px;padding:24px;text-align:center}
 .tap .p{color:var(--mute);opacity:.7;font-size:20px;min-height:1.6em}
 .tap .c{font:800 clamp(28px,4.4vw,48px)/1.15 Poppins,sans-serif;color:var(--lem);margin:10px 0;min-height:1.2em}
@@ -147,7 +148,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;border:1px s
 .seg button[aria-pressed=true]{background:var(--pink);color:#fff}
 body.bingo .k-only{display:none!important}
 body:not(.bingo) .b-only{display:none!important}
-#actBar{position:sticky;top:0;z-index:50;background:var(--lem,#d8f23a);color:#1a0010;font-weight:700;text-align:center;padding:12px 16px;cursor:pointer}
+#actBar{position:sticky;top:0;z-index:60;background:var(--lem,#d8f23a);color:#1a0010;font-weight:700;text-align:center;padding:12px 16px;cursor:pointer}
 #actBar small{font-weight:500;opacity:.8}
 #bgQr svg,#roomQr svg{display:block;width:min(240px,70vw);height:auto}
 #bgWin{margin-top:12px;border:2px solid var(--lem);border-radius:16px;padding:12px 14px;background:rgba(216,242,58,.08)}
@@ -170,6 +171,7 @@ body:not(.bingo) .b-only{display:none!important}
   <button id="bScreen" title="Abre la tele en otra ventana (por ejemplo, para arrastrarla al proyector)">Abrir en otra ventana</button>
  </div>
 </header>
+<div id="celuLock" hidden><div class="tap"><h2 id="clH">Lo manejás desde el celu 📱</h2><p class="note" id="clP">Mientras el celu esté conectado, todo se elige y se toca desde ahí. Esta compu solo pone la música y la tele.</p><div id="clQrBox" hidden><p class="note">Cartones para el celu: que escaneen este código</p><div id="clQr"></div></div><button class="go big" id="clFull">Tele en pantalla completa</button><p><button id="clFree">Prefiero manejar desde la compu</button><button class="go big" id="clCelu" hidden>Manejar desde el celu</button></p></div></div>
 <main>
  <div class="col">
   <section class="box" id="now" aria-live="polite">
@@ -381,7 +383,7 @@ const say=m=>{$('nLine').innerHTML='<span>'+esc(m)+'</span>'};
 /* «calentar» el sonido: Chrome no deja empezar a sonar una página que quedó tapada (por la ventana de la tele en pantalla
    completa) si nunca sonó mientras se veía. Así que, con la página a la vista y después de un clic, hacemos sonar un tema
    en silencio un segundo y lo pausamos. Después ya puede sonar aunque la tele la tape. */
-const warm=async()=>{if(sp.warm||!spOn()||cur||isRemote()||document.hidden)return;sp.warm=1;
+const warm=async()=>{if(!sp.pl||sp.warm||!spOn()||cur||isRemote()||document.hidden)return;sp.warm=1;
  const uri=[...S.queue,...S.done].map(x=>x.uri).find(u=>/^spotify:track:/.test(u||''))||'spotify:track:4uLU6hMCjMI75M1A2tKUQC';
  try{sp.pl.activateElement?.();await sp.pl.setVolume(0);sp.want=uri;await api('/me/player/play?device_id='+sp.dev,{method:'PUT',body:JSON.stringify({uris:[uri]})});
   await new Promise(r=>setTimeout(r,1800));if(!cur){await sp.pl.pause().catch(()=>{});sp.want=null}}catch(e){sp.warm=0}
@@ -398,6 +400,7 @@ $('bFull').onclick=()=>{try{sp.pl?.activateElement?.()}catch(e){}setTimeout(warm
   const i=document.createElement('iframe');i.src='pantalla.html#embed';i.allow='autoplay; fullscreen';i.style.cssText='border:0;width:100%;height:100%;display:block';f.append(i);document.body.append(f)}
  const ok=f.requestFullscreen?f.requestFullscreen():null;if(ok)ok.catch(()=>{})};
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)$('tvFull')?.remove()});
+$('clFull').onclick=()=>$('bFull').onclick();$('clFree').onclick=()=>{ROOM.free=1;roomRender();send({t:'ctl',pc:1})};$('clCelu').onclick=()=>{ROOM.pc=0;roomRender();send({t:'cmd',c:'celu',v:Date.now()})};
 $('bScreen').onclick=()=>{setTimeout(warm,100);const w=window.open('pantalla.html','karaoke-pantalla','popup,width=1280,height=720');if(!w)say('El navegador bloqueó la ventana. Permití las ventanas emergentes para esta página.');else w.focus()};
 
 /* ---------- letras ---------- */
@@ -646,7 +649,7 @@ const cartonBase=()=>location.origin+location.pathname.replace(/[^/]*$/,'')+'car
 const bgG=()=>+S.bgG||5,bgK=()=>{const g=bgG();return g*g-(g%2)};// lado del cartón y cuántos temas tiene (los impares tienen centro libre)
 const bgCardsShow=async()=>{if(!S.bgD){$('bgCards').hidden=true;QRSVG='';return}
  $('bgCards').hidden=false;$('bgQrTv').checked=S.qrTv!==false;
- try{await qrLib();const q=qrcode(0,'L');q.addData(cartonBase()+S.bgD);q.make();QRSVG=q.createSvgTag({cellSize:5,margin:2});$('bgQr').innerHTML=QRSVG}catch(e){$('bgQr').textContent='No pude armar el QR.'}
+ try{await qrLib();const q=qrcode(0,'L');q.addData(cartonBase()+S.bgD);q.make();QRSVG=q.createSvgTag({cellSize:5,margin:2});$('bgQr').innerHTML=QRSVG;$('clQr').innerHTML=QRSVG}catch(e){$('bgQr').textContent='No pude armar el QR.'}
  pub()};
 $('bgQrTv').onchange=e=>{S.qrTv=e.target.checked;save();pub()};
 if(!S.qrTvV2){S.qrTv=false;S.qrTvV2=1;save()}
@@ -1006,7 +1009,9 @@ const cmd=async c=>{if(!ROOM.conn?.open){say('El celu no está conectado a la co
 const onMsg=async d=>{if(!d||d.from===DEV)return;
  if(d.t==='q'&&(isRemote()||d.v>ROOM.ver)){ROOM.ver=d.v;applying=true;if(isRemote()&&d.modo&&d.modo!==S.modo){S.modo=d.modo;modeShow()}if(d.cfg&&(d.cfgV||0)>(S.cfgV||0)){Object.assign(S,d.cfg);S.cfgV=d.cfgV;cfgShow()}S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)){S.bgD=d.bgD;S.bgV=d.bgV;S.bgList=d.bgL||[];S.bgB=d.bgB;bgCardsShow()}else if(d.bgV===S.bgV&&d.bgB!=null&&S.bgB==null)S.bgB=d.bgB;save();applying=false;renderQueue();renderNow();pub()}
  else if(d.t==='now'){RN=d.now;clearTimeout(cmd.t);if(isRemote())renderNow()}
- else if(d.t==='hello'&&!isRemote()){sendQ();lastNow='';pubNow();send({t:'alive'})}
+ else if(d.t==='hello'&&!isRemote()){sendQ();lastNow='';pubNow();send({t:'alive'});send({t:'ctl',pc:ROOM.free?1:0})}
+ else if(d.t==='ctl'&&isRemote()){ROOM.pc=d.pc;roomRender()}
+ else if(d.t==='cmd'&&d.c==='celu'&&!isRemote()){ROOM.free=0;roomRender();send({t:'ack'});send({t:'ctl',pc:0})}
  else if(d.t==='alive'||d.t==='ack'){ROOM.alive=Date.now();if(isRemote())roomRender();if(d.t==='ack'){clearTimeout(cmd.t);if(d.msg)say(d.msg)}}
  else if(d.t==='cmd'&&d.v>T0-5000&&!isRemote()&&!spOn()){send({t:'ack',msg:sp.tok?'En la compu, Spotify todavía no está listo. Recargá la página de la compu y tocala una vez.':'En la compu, Spotify no está conectado. Conectalo en Configuración de la compu.'})}
  else if(d.t==='cmd'&&d.v>T0-5000&&!isRemote()&&spOn()){if(d.c==='next'&&!S.queue.length&&!cur)send({t:'ack',msg:'La compu no tiene temas preparados. Tocá «Preparar el bingo».'});else send({t:'ack'});if(d.c==='next')setTimeout(startNext,400);else if(d.c==='stop'){if(cur?.mode==='sing')finish(true);else endAll()}else if(d.c==='rev')$('bRev').onclick();else if(d.c==='keep')$('bKeep').onclick();else if(d.c==='pause')$('bPause').onclick();else if(d.c==='endbingo')endBingo();else if(d.c==='bgcont')winClose();else if(d.c==='hay')$('bHay').onclick();else if(/^chk:\d+$/.test(d.c)){$('bwNum').value=d.c.slice(4);chkPaper()}}};
@@ -1029,7 +1034,8 @@ const listen=async()=>{clearTimeout(listen.t);try{ROOM.peer?.destroy()}catch(e){
  }};
 const qrLib=()=>qrLib.p||(qrLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='lib/qrcode.js';sc.onload=ok;sc.onerror=ko;document.head.append(sc)}));
 const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('remote',isRemote());$('bCel').hidden=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);$('bScreen').hidden=$('bFull').hidden=isRemote();$('bRoom').hidden=on;$('bRoomOff').hidden=!on;$('roomTag').hidden=!on;
- {const ok=isRemote()?!!ROOM.conn?.open&&Date.now()-(ROOM.alive||0)<30000:ROOM.conns.size>0;$('roomTag').textContent=(isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…'))+(ok?'':` · sala ${ROOM.code.slice(-3)} · ${ROOM.st||'…'}`);$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
+ {const ok=isRemote()?!!ROOM.conn?.open&&Date.now()-(ROOM.alive||0)<30000:ROOM.conns.size>0;if(!isRemote()&&!ok)ROOM.free=0;const R_=isRemote();$('celuLock').hidden=R_?!(on&&ok&&ROOM.pc):(!on||!ok||!!ROOM.free);$('clQrBox').hidden=R_||!(BINGO()&&S.bgD&&QRSVG);$('clFull').hidden=$('clFree').hidden=R_;$('clCelu').hidden=!R_;
+  $('clH').textContent=R_?'Lo estás manejando desde la compu 💻':'Lo manejás desde el celu 📱';$('clP').textContent=R_?'Para que no se pisen, mientras se maneja desde la compu el celu queda en pausa.':'Mientras el celu esté conectado, todo se elige y se toca desde ahí. Esta compu solo pone la música y la tele.';$('roomTag').textContent=(isRemote()?(ok?'Compu conectada ✓':'Buscando la compu…'):ROOM.err?'⚠ Código en uso':(ok?'Celu conectado ✓':'Esperando al celu…'))+(ok?'':` · sala ${ROOM.code.slice(-3)} · ${ROOM.st||'…'}`);$('roomTag').classList.toggle('ok',ok);if(ROOM.err&&!isRemote())$('roomMsg').textContent=ROOM.err}
  const link=on?`${RED}#sala=${ROOM.code}&cid=${encodeURIComponent(sp.cid)}`:'';
  $('roomLink').hidden=$('roomQr').hidden=!on||isRemote();
  if(!on){$('roomMsg').textContent='Dejá esta compu conectada a la tele y anotá a la gente desde el celu. La fila se comparte entre los dos.';return}
