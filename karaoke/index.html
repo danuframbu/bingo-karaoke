@@ -367,7 +367,7 @@ const bc=new BroadcastChannel('karaoke-pantalla');
 let lastSeen=0;
 let bgNow=()=>null,bgPick=()=>null;
 const BINGO=()=>S.modo==='bingo';
-const pub=()=>{const base={type:'state',size:S.size,next:BINGO()?[]:S.queue.slice(0,5).map(x=>x.who),bg:bgNow(),bingo:BINGO(),qr:BINGO()&&S.qrTv!==false?QRSVG:'',over:BINGO()&&!cur&&!S.queue.length&&S.done.some(x=>x.bingo),win:BINGO()?S.win||null:null};
+const pub=()=>{const base={type:'state',size:S.size,next:BINGO()?[]:S.queue.slice(0,5).map(x=>x.who),bg:bgNow(),bingo:BINGO(),qr:BINGO()&&S.qrTv!==false?QRSVG:'',over:BINGO()&&!cur&&!S.queue.length&&(S.bgOver||S.done.some(x=>x.bingo)),win:BINGO()?S.win||null:null};
  if(!cur)bc.postMessage({...base,mode:'idle'});
  else bc.postMessage({...base,mode:cur.mode,who:cur.bingo?'':cur.it.who,title:cur.bingo&&!cur.reveal?'':cur.it.title,artist:cur.bingo&&!cur.reveal?'':cur.it.artist,endsAt:cur.endsAt,L:cur.L,sync:cur.sync,i:cur.i,n:cur.n,intro:!!cur.intro,cF:cur.clipFrom,cE:cur.clipEnd});
  pubT()};
@@ -651,7 +651,7 @@ $('bgPrint').onclick=()=>{if(!S.bgD)return;const n=Math.max(1,Math.min(400,+$('b
 const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').replace(/^.*?(karabingo|fiesta)\s*/i,'').trim();
  S.bgV=Date.now();S.bgList=T.map(t=>t.uri);S.bgWins=[];S.win=null;S.bgB=Math.floor(Math.random()*1e9);try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
  T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
- if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);save();
+ if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);S.bgOver=false;save();
  $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo».`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
 window.__bingoLoad=bingoLoad;
 const GAP=1.5,gap=()=>S.vozBg==='latido'?3.6:GAP;// pausa real entre temas (latidos + carga de Spotify)
@@ -688,9 +688,9 @@ const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),
  if(S.bgDur==='-1'){el.textContent='Vos decidís cuándo pasa cada tema, así que la duración depende de vos.';return}
  if(c<=0){el.textContent=`${n} temas enteros: el bingo dura bastante (más de una hora con una fiesta completa).`;return}
  const per=c+gap(),m=x=>Math.max(1,Math.round(x/60)),P=+S.bgPpl||10,r=bgSim(n,P);
- el.textContent=`Con unas ${P} personas y ${n} temas, cada tema suena ${c} segundos: la primera línea sale cerca del minuto ${m(r.line*per)} (tema ${r.line}) y el primer cartón lleno cerca del minuto ${m(r.full*per)} (tema ${r.full}). Si hay más personas, sale un poco antes.`+(a&&c<20?` Ojo: es muy poco por tema. Para que cada tema suene unos 30 segundos, elegí unos ${Math.round(r.full*(30+gap())/60/5)*5} minutos.`:'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
+ el.textContent=`Cada cartón tiene 24 temas (de los ${n} de la fiesta) más el centro libre. Con unas ${P} personas, cada tema suena ${c} segundos: la primera línea sale cerca del minuto ${m(r.line*per)} (tema ${r.line}) y el primer cartón lleno cerca del minuto ${m(r.full*per)} (tema ${r.full}). Si hay más personas, sale un poco antes.`+(a&&c<20?` Ojo: es muy poco por tema. Para que cada tema suene unos 30 segundos, elegí unos ${Math.round(r.full*(30+gap())/60/5)*5} minutos.`:'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
 /* «Terminar el bingo»: pide un segundo toque para confirmar (sin ventanitas), corta la música y vacía los temas que faltaban */
-const endBingo=()=>{S.win=null;if(cur){stopCur();if(cur.mode==='sing')S.done.push({...cur.it,bingo:true});cur=null}S.queue=[];save();renderQueue();renderNow();pub()};
+const endBingo=()=>{S.win=null;if(cur){stopCur();cur=null}S.queue=[];S.done=S.done.filter(x=>!x.bingo);S.bgOver=true;save();/* «Terminar el bingo» deja todo limpio para empezar de nuevo */renderQueue();renderNow();pub()};
 /* ---------- ¡BINGO! desde el cartón del celu (conexión directa) o a mano (cartones de papel) ---------- */
 const fnv=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 const played=()=>{const p=new Set(S.done.filter(x=>x.bingo).map(x=>x.uri));if(cur&&cur.bingo&&cur.mode!=='count')p.add(cur.it.uri);return p};
