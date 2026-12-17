@@ -45,6 +45,9 @@ main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .mini span{color:var(--mute);font-size:15px}
 .ctl{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:14px}
 .ctl>div{display:flex;gap:6px;align-items:center}
+#now.idle .bar,#now.idle .time,.mini:empty,#now .row button:disabled:not(#bNext),#bgRow2 button:disabled{display:none}
+details.more{width:100%}details.more summary{font:700 14px Poppins,sans-serif;min-height:36px;color:var(--mute)}details.more>div{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:6px}details.more>div>div{display:flex;gap:6px;align-items:center}
+#bingoBox details.more>div{display:block}
 .ctl output{font-weight:800;color:var(--lem);min-width:6.5em;text-align:center;font-size:15px}
 .res{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px;max-height:420px;overflow:auto}
 .res li button{width:100%;display:flex;gap:12px;align-items:center;text-align:left;border-radius:14px;padding:6px 10px;font-weight:700;background:var(--pan2)}
@@ -91,6 +94,7 @@ code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhe
 .st.ok{color:var(--ok)}
 .remote .ctl,.remote #bRestart,.remote #scrMsg,.remote .bar,.remote #offTip{display:none!important}
 .remote #now{order:2}
+.remote .pc-only{display:none!important}
 body.remote.bingo #now{order:-1}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 /* editor */
@@ -159,16 +163,15 @@ body:not(.bingo) .b-only{display:none!important}
 </style>
 </head>
 <body>
-<div id="actBar" hidden role="alert">🔊 Hacé un clic en cualquier parte de esta página para que suene la música <small>(el navegador lo pide cada vez que se abre o se recarga)</small></div>
+<div id="actBar" hidden role="alert">🔊 Tocá la página para que suene</div>
 <header>
  <h1><img src="deco/bola.webp" alt="" class="hball">Frambu's<small>THE KARABINGO DISCO BALL</small></h1>
  <div class="row" style="margin:0">
   <div class="seg" role="group" aria-label="Modo"><button id="mK" aria-pressed="true">Karaoke</button><button id="mB" aria-pressed="false">Bingo</button></div>
   <span class="note st ok" id="roomTag" style="margin:0" hidden></span>
-  <span class="note" id="scrMsg" style="margin:0">Pantalla de la tele cerrada</span>
+  <span class="note" id="scrMsg" style="margin:0" hidden></span>
   <button id="bCel">Usar el celu</button>
   <button class="go" id="bFull" title="La tele ocupa toda esta pantalla y la música sigue sonando. Para salir: Esc o un clic.">Tele en pantalla completa</button>
-  <button id="bScreen" title="Abre la tele en otra ventana (por ejemplo, para arrastrarla al proyector)">Abrir en otra ventana</button>
  </div>
 </header>
 <div id="celuLock" hidden><div class="tap"><h2 id="clH">Lo manejás desde el celu 📱</h2><p class="note" id="clP"></p><div id="clPair" hidden style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin:0 auto 16px"><div id="clRoomQr" style="line-height:0"></div></div><button class="go big" id="clFull">Tele en pantalla completa</button><p><button id="clFree">Prefiero manejar desde la compu</button><button class="go big" id="clCelu" hidden>Manejar desde el celu</button><button id="clClose" hidden>Cerrar</button></p></div></div>
@@ -180,7 +183,7 @@ body:not(.bingo) .b-only{display:none!important}
    <div class="art" id="nSong"></div>
    <div class="bar"><i id="nBar"></i></div>
    <div class="time"><span id="nT">0:00</span><span id="nD">0:00</span></div>
-   <div class="mini" id="nLine"><span>La letra aparece acá y en la tele.</span></div>
+   <div class="mini" id="nLine"></div>
    <div class="row">
     <button class="go" id="bNext">Que cante el siguiente</button>
     <button id="bPause" disabled>Pausa</button>
@@ -192,18 +195,19 @@ body:not(.bingo) .b-only{display:none!important}
    <div id="bgWin" class="b-only" hidden><b id="bwT">¡BINGO!</b><p id="bwM"></p><div id="bwChk" class="row" style="align-items:center" hidden><label for="bwNum">Cartón de papel N.º</label><input id="bwNum" type="number" min="1" inputmode="numeric" style="width:90px"><button class="sm" id="bwGo">Revisar</button></div><p id="bwRes"></p><div class="row"><button class="go" id="bwCont">Seguir jugando</button><button id="bwEnd">Terminar el bingo</button></div></div>
    <div class="row b-only" id="bgRow2" style="margin-top:6px"><button class="sm" id="bHay" disabled title="Para los cartones de papel: si alguien grita BINGO, tocalo. Pausa el tema y lo festeja en la tele.">¡Hay bingo!</button><button class="sm" id="bEndBg" disabled title="Corta la música y da por terminado el bingo. Para jugar otro, tocá «Preparar el bingo».">Terminar el bingo</button></div>
    <div class="ctl">
-    <div><button class="sm" id="oMin" aria-label="Atrasar la letra">−</button><output id="oVal">Letra a tiempo</output><button class="sm" id="oPlus" aria-label="Adelantar la letra">+</button></div>
     <div id="lBox" hidden><button class="sm" id="lPrev">◀ Línea</button><button class="sm" id="lNext">Línea ▶</button></div>
-    <div><button class="sm" id="fMin" aria-label="Letra más chica">A−</button><output id="fVal">Letra 100%</output><button class="sm" id="fPlus" aria-label="Letra más grande">A+</button></div>
     <div class="k-only" style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm" id="vozBtn" aria-pressed="true">Voces: sí</button><button class="sm" id="autoBtn" aria-pressed="false" title="Cuando alguien termina, ¿arranca solo el siguiente de la fila o esperás vos?">Siguiente: a mano</button></div>
     <div><label for="vol">Volumen</label><input type="range" id="vol" min="0" max="100" value="85"></div>
+    <details class="more"><summary>Más ajustes</summary><div>
+     <div><button class="sm" id="oMin" aria-label="Atrasar la letra">−</button><output id="oVal">Letra a tiempo</output><button class="sm" id="oPlus" aria-label="Adelantar la letra">+</button></div>
+     <div><button class="sm" id="fMin" aria-label="Letra más chica">A−</button><output id="fVal">Letra 100%</output><button class="sm" id="fPlus" aria-label="Letra más grande">A+</button></div>
+    </div></details>
    </div>
    <p class="note" id="offTip" hidden>¿La letra va corrida en esta canción? Corregila para siempre con «Letra» en Ya cantaron.</p>
   </section>
 
   <section class="box b-only" id="bingoBox">
    <h3>Bingo musical</h3>
-   <p class="note" style="margin-top:0">Elegí la fiesta y tocá «Preparar el bingo»: aparece el QR para que cada uno saque su cartón. Después, con «Empezar el bingo», los temas pasan mezclados y solos. En la tele no aparecen nombres y el título queda oculto hasta que toques «Mostrar el tema». La letra se ve igual, para acompañar.</p>
    <label class="lbl" for="bgPl">Fiesta</label>
    <select id="bgPl"></select>
    <label class="lbl" for="bgPpl">Cuántos somos, más o menos</label>
@@ -215,20 +219,23 @@ body:not(.bingo) .b-only{display:none!important}
    <div id="bgMinBox"><label class="lbl" for="bgMin">Cuánto quiero que dure el bingo</label>
    <select id="bgMin"><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="20">20 minutos</option><option value="25">25 minutos</option><option value="30">30 minutos</option><option value="40">40 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option></select></div>
    <p class="note" id="bgEst" style="color:var(--lem)"></p>
-   <label class="lbl" for="bgFrom">Desde dónde</label>
-   <select id="bgFrom"><option value="coro">Un poco antes del estribillo, y que lo termine</option><option value="voz">Desde donde empieza a cantar (sin la intro)</option><option value="0">Desde el principio</option></select>
-   <p class="note" style="margin-top:4px">Para encontrar el estribillo uso la letra sincronizada. Si un tema no la tiene, arranca cerca del 30%.</p>
-   <div class="row"><button class="go" id="bgGo">Preparar el bingo</button><button class="sm" id="bfRev">Revisar dónde arranca cada tema</button></div>
-   <div id="bfBox" hidden>
-    <p class="note" id="bfMsg"></p>
-    <ol class="bfl" id="bfList"></ol>
-   </div>
+   <div class="row"><button class="go" id="bgGo">Preparar el bingo</button></div>
+   <details class="more"><summary>Más opciones</summary><div>
+    <label class="lbl" for="bgFrom">Desde dónde</label>
+    <select id="bgFrom"><option value="coro">Un poco antes del estribillo, y que lo termine</option><option value="voz">Desde donde empieza a cantar (sin la intro)</option><option value="0">Desde el principio</option></select>
+    <p class="note" style="margin-top:4px">Para encontrar el estribillo uso la letra sincronizada. Si un tema no la tiene, arranca cerca del 30%.</p>
+    <div class="row"><button class="sm" id="bfRev">Revisar dónde arranca cada tema</button></div>
+    <div id="bfBox" hidden>
+     <p class="note" id="bfMsg"></p>
+     <ol class="bfl" id="bfList"></ol>
+    </div>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="bgQrTv" style="width:22px;height:22px"> Mostrar el QR en la tele</label>
+   </div></details>
    <p class="note" id="bgMsg"></p>
    <div id="bgCards" hidden>
     <h4 style="margin:16px 0 4px">Cartones</h4>
     <p class="note" style="margin-top:0">Cada uno escanea este QR y le sale un cartón distinto.</p>
     <div style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin-top:6px"><div id="bgQr" style="line-height:0"></div></div>
-    <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="bgQrTv" style="width:22px;height:22px"> Mostrar el QR en la tele</label>
     <div class="row"><label for="bgN">Cartones para imprimir</label><input type="number" id="bgN" min="1" max="400" value="20" style="width:90px;background:#fff;color:#1a0010;border:0;border-radius:12px;padding:10px;min-height:44px;font:inherit"><button id="bgPrint">Imprimir (4 por hoja)</button></div>
    </div>
   </section>
@@ -249,8 +256,8 @@ body:not(.bingo) .b-only{display:none!important}
  </div>
 
  <div class="col">
-  <section class="box">
-   <h3><span class="k-only">Fila</span><span class="b-only">Próximos temas</span></h3>
+  <section class="box k-only">
+   <h3>Fila</h3>
    <ol class="q" id="queue"></ol>
    <p class="note" id="qTip" hidden style="margin-top:6px">Tocá a alguien para cantar ya, cambiarlo de lugar, ver la letra o sacarlo.</p>
    <div class="row" id="qRow" hidden><button class="sm" id="bQClear">Vaciar la fila</button></div>
@@ -270,8 +277,12 @@ body:not(.bingo) .b-only{display:none!important}
     <label class="lbl" for="spCid">Client ID de tu app de Spotify</label>
     <input type="text" id="spCid" autocomplete="off" spellcheck="false" placeholder="Lo copiás del panel de desarrolladores de Spotify">
     <div class="row"><button class="go" id="spConn">Conectar Spotify</button><button id="spOut" hidden>Desconectar</button></div>
-    <p class="note">En tu app de Spotify, en «Redirect URIs», tiene que estar esta dirección exacta: <code id="spRed"></code></p>
-    <p class="note">Usalo en la compu con Chrome o Edge: el navegador del celular no puede reproducir con Spotify.</p>
+    <div id="spHelp"><p class="note">En tu app de Spotify, en «Redirect URIs», tiene que estar esta dirección exacta: <code id="spRed"></code></p>
+    <p class="note pc-only">Usalo en la compu con Chrome o Edge: el navegador del celular no puede reproducir con Spotify.</p></div>
+   </section>
+   <section class="pc-only">
+    <h4>Tele en otra ventana</h4>
+    <div class="row"><button id="bScreen">Abrir la tele en otra ventana</button></div>
    </section>
    <section id="roomBox">
     <h4>Control remoto</h4>
@@ -281,13 +292,13 @@ body:not(.bingo) .b-only{display:none!important}
     <div class="row"><button class="go" id="bRoom">Conectar el celu</button><button id="bRoomOff" hidden>Desconectar el celu</button></div>
    </section>
    <section>
-    <h4>Voz de la presentadora</h4>
-    <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» las apagás y quedan solo los aplausos.</p>
-    <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
-    <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="subida">Subida con brillo</option><option value="latido">Latido suave (mientras carga)</option><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
-    <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button><button class="sm" id="vozT3">Escuchar el del bingo</button></div>
+    <h4><span class="k-only">Voz de la presentadora</span><span class="b-only">Sonido entre temas</span></h4>
+    <div class="k-only"><label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
+    <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button></div></div>
+    <div class="b-only"><label class="sr" for="vozBg">Sonido entre temas</label><select id="vozBg" style="width:auto"><option value="subida">Subida con brillo</option><option value="latido">Latido suave (mientras carga)</option><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
+    <div class="row"><button class="sm" id="vozT3">Escuchar</button></div></div>
    </section>
-   <section id="fBox">
+   <section id="fBox" class="pc-only">
     <h4>Fondos de la tele</h4>
     <p class="note" style="margin-top:0">Cambia de fondo con cada canción y todos se tiñen de magenta para que combinen. Podés sumar tus fotos o videos; quedan guardados en esta compu.</p>
     <div id="fGroups"></div>
@@ -296,11 +307,6 @@ body:not(.bingo) .b-only{display:none!important}
     <h4>Tus letras</h4>
     <p class="note" style="margin-top:0" id="ownMsg"></p>
     <div class="row"><button class="sm" id="bExp">Descargar copia de mis letras</button><label class="sr" for="imp">Cargar copia de letras</label><input type="file" id="imp" accept=".json,application/json"></div>
-   </section>
-   <section>
-    <h4>Probar sin Spotify</h4>
-    <p class="note" style="margin-top:0">Anota una canción de ejemplo con la letra sincronizada a un reloj, para ver cómo se ve la tele.</p>
-    <div class="row"><button id="bDemo">Anotar el ejemplo</button></div>
    </section>
   </details>
  </div>
@@ -364,7 +370,7 @@ try{Object.assign(S,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}try{syncQ()}catch(e){}};
 let OWN={};try{OWN=JSON.parse(localStorage.getItem(K+':letras')||'{}')}catch(e){}// uri -> {lrc,title,artist}
 const saveOwn=()=>{try{localStorage.setItem(K+':letras',JSON.stringify(OWN))}catch(e){}ownMsg()};
-const ownMsg=()=>{const n=Object.keys(OWN).length;$('ownMsg').textContent=n?`Corregiste ${n} letra${n>1?'s':''}. Quedan guardadas en esta compu; bajate una copia de vez en cuando por las dudas.`:'Las letras que corrijas quedan guardadas en esta compu.'};
+const ownMsg=()=>{const n=Object.keys(OWN).length;$('ownMsg').textContent=n?`Corregiste ${n} letra${n>1?'s':''}. Bajate una copia de vez en cuando.`:'Las que corrijas quedan en esta compu.'};
 
 /* ---------- pantalla de la tele ---------- */
 const bc=new BroadcastChannel('karaoke-pantalla');
@@ -448,7 +454,7 @@ const spTok=async()=>{if(!sp.tok)return null;if(Date.now()<sp.tok.exp)return sp.
 const api=async(path,opt={})=>{const t=await spTok();const r=await fetch(path.startsWith('http')?path:'https://api.spotify.com/v1'+path,{...opt,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}});
  if(r.status===204||r.status===202)return null;const j=await r.json().catch(()=>null);if(!r.ok)throw new Error('Spotify: '+(j?.error?.message||r.status));return j};
 const spOn=()=>!!(sp.pl&&sp.dev);
-const spRender=()=>{$('spCid').value=sp.cid;$('spRed').textContent=RED;$('spConn').hidden=!!sp.tok;$('spOut').hidden=!sp.tok;
+const spRender=()=>{$('spCid').value=sp.cid;$('spRed').textContent=RED;$('spConn').hidden=$('spHelp').hidden=!!sp.tok;$('spOut').hidden=!sp.tok;
  if(spOn())spStatus('Spotify conectado: la música suena desde esta página.',true);else if(!sp.tok)spStatus('Sin conectar.');findHint()};
 const spInit=async()=>{const qs=new URLSearchParams(location.search);
  if(qs.get('code')){try{await spTokenReq({grant_type:'authorization_code',code:qs.get('code'),redirect_uri:RED,client_id:sp.cid,code_verifier:sessionStorage.getItem('kk_v')||''})}catch(e){spStatus('No se pudo conectar: '+e.message)}history.replaceState(null,'',RED)}
@@ -524,7 +530,7 @@ $('bAdd').onclick=()=>{if(!pick)return;addItem({...pick,who:$('who').value.trim(
  $('who').value='';if(!$('pl').value){$('find').value='';found=[]}pick=null;renderRes();$('who').focus()};
 $('bEdPick').onclick=()=>pick&&openEd(pick);
 $('who').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('find').focus()}};
-$('bDemo').onclick=()=>addItem({...DEMO,who:'Ejemplo'});
+
 
 /* ---------- fondos de la tele ---------- */
 const FB=[// incluidos (karaoke/fondos/)
@@ -658,7 +664,7 @@ const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').repla
  S.bgV=Date.now();S.bgList=T.map(t=>t.uri);S.bgWins=[];S.win=null;S.bgB=Math.floor(Math.random()*1e9);try{S.bgD=b64u(await deflate([name.replace(/[\t\n]/g,' '),...T.map(bgClean).map(x=>x.join('\t'))].join('\n')))}catch(e){S.bgD=''}
  T=T.slice();for(let i=T.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[T[i],T[j]]=[T[j],T[i]]}
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);S.bgOver=false;save();
- $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo».`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
+ $('bgMsg').textContent=`Listo: ${T.length} temas mezclados.`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
 window.__bingoLoad=bingoLoad;
 const GAP=1.5,gap=()=>S.vozBg==='latido'?3.6:S.vozBg==='subida'?3:GAP;// pausa real entre temas (latidos + carga de Spotify)
 /* Simulación: con N temas y P cartones de 24 temas al azar, en qué tema sale la primera línea y el primer cartón lleno (mediana) */
@@ -691,10 +697,10 @@ const bgN=()=>{const started=S.done.some(x=>x.bingo)||cur?.bingo,other=!started&
  const p=PL.find(x=>x.id===S.bgPl);return p?.tracks?.total||p?.items?.total||45};
 const clipSec=()=>S.bgDur==='auto'?Math.max(10,Math.min(120,Math.round((+S.bgMin||20)*60/bgSim(bgN(),+S.bgPpl||10).full-gap()))):+S.bgDur;
 const bgEst=()=>{const a=S.bgDur==='auto';$('bgMinBox').hidden=!a;const n=bgN(),c=clipSec(),el=$('bgEst');
- if(S.bgDur==='-1'){el.textContent='Vos decidís cuándo pasa cada tema, así que la duración depende de vos.';return}
- if(c<=0){el.textContent=`${n} temas enteros: el bingo dura bastante (más de una hora con una fiesta completa).`;return}
+ if(S.bgDur==='-1'){el.textContent='Pasás vos cada tema.';return}
+ if(c<=0){el.textContent=`${n} temas enteros · dura más de una hora.`;return}
  const per=c+gap(),m=x=>Math.max(1,Math.round(x/60)),P=+S.bgPpl||10,r=bgSim(n,P);
- el.textContent=`Cada cartón tiene ${bgK()} temas (de los ${n} de la fiesta)${bgG()%2?' más el centro libre':''}: cada vez que suena un tema, lo tiene más o menos 1 de cada ${Math.max(1,Math.round(n/bgK()))} personas. Con unas ${P} personas, cada tema suena ${c} segundos: la primera línea sale cerca del minuto ${m(r.line*per)} (tema ${r.line}) y el primer cartón lleno cerca del minuto ${m(r.full*per)} (tema ${r.full}). Si hay más personas, sale un poco antes.`+(a&&c<20?` Ojo: es muy poco por tema. Para que cada tema suene unos 30 segundos, elegí unos ${Math.round(r.full*(30+gap())/60/5)*5} minutos.`:'')+(a&&c===120?' (Sobra tiempo: 2 minutos por tema es lo máximo.)':'')};
+ el.textContent=`${bgK()} temas por cartón · ${c} s por tema · primera línea ≈ min ${m(r.line*per)} · cartón lleno ≈ min ${m(r.full*per)}`+(a&&c<20?` · Ojo: muy poco por tema; para unos 30 s elegí ${Math.round(r.full*(30+gap())/60/5)*5} minutos.`:'')+(a&&c===120?' · 2 min por tema es el máximo.':'')};
 /* «Terminar el bingo»: pide un segundo toque para confirmar (sin ventanitas), corta la música y vacía los temas que faltaban */
 const endBingo=()=>{S.win=null;if(cur){stopCur();cur=null}S.queue=[];S.done=S.done.filter(x=>!x.bingo);S.bgOver=true;save();/* «Terminar el bingo» deja todo limpio para empezar de nuevo */renderQueue();renderNow();pub()};
 /* ---------- ¡BINGO! desde el cartón del celu (conexión directa) o a mano (cartones de papel) ---------- */
@@ -869,7 +875,7 @@ addEventListener('keydown',e=>{if(ed||e.target.closest('input,select,textarea')|
 
 const renderLine=()=>{if(!cur||cur.mode!=='sing')return;const c=cur.L[cur.i],n=cur.L[cur.i+1];
  $('nLine').innerHTML=`<b>${esc(c?.x||(cur.i<0?'♪ Intro…':'♪'))}</b><span>${esc(n?.x||'')}</span>`};
-const renderNow=()=>{try{pubNow()}catch(e){}try{renderWin()}catch(e){}const c=cur;const sing=c?.mode==='sing';$('bEndBg').disabled=!(c||S.queue.length||(isRemote()&&RN?.mode));
+const renderNow=()=>{try{pubNow()}catch(e){}try{renderWin()}catch(e){}const c=cur;$('now').classList.toggle('idle',!c&&!(isRemote()&&RN&&RN.mode));const sing=c?.mode==='sing';$('bEndBg').disabled=!(c||S.queue.length||(isRemote()&&RN?.mode));
  ['bPause','bRestart'].forEach(id=>$(id).disabled=!sing);$('bStop').disabled=!c;
  $('bStop').textContent=c?.mode==='end'?'Cerrar':c?.mode==='count'?'Cancelar':'Terminar';
  $('bPause').textContent=sing&&c.userPaused?'Seguir':'Pausa';
@@ -883,10 +889,10 @@ const renderNow=()=>{try{pubNow()}catch(e){}try{renderWin()}catch(e){}const c=cu
   $('bNext').textContent=BINGO()?'Siguiente tema':'Que cante el siguiente';return}
  if(!c&&BINGO()){$('bRev').disabled=true;$('bKeep').disabled=true;$('nState').textContent='Bingo';$('nWho').textContent=S.queue.length?`Quedan ${S.queue.length} temas`:'Bingo musical';
   const ini=!S.done.some(x=>x.bingo);$('nSong').textContent=S.queue.length?(ini?'Cuando todos tengan su cartón, tocá «Empezar el bingo».':'Tocá «Siguiente tema» para seguir.'):'Elegí la fiesta en «Bingo musical» y tocá «Preparar el bingo».';$('bNext').textContent=ini?'Empezar el bingo':'Siguiente tema';
-  $('nBar').style.width='0';$('nT').textContent=$('nD').textContent=isRemote()?'':'0:00';say(isRemote()?'Desde acá manejás el bingo; la música suena en la compu y la letra se ve en la tele.':'La letra aparece acá y en la tele.');return}
+  $('nBar').style.width='0';$('nT').textContent=$('nD').textContent=isRemote()?'':'0:00';$('nLine').innerHTML='';return}
  if(!c){$('bRev').disabled=true;$('nState').textContent='Nadie cantando';const q=S.queue[0];$('nWho').textContent=q?`Sigue: ${q.who}`:'¡Anotá a la primera persona!';
   $('nSong').textContent=q?`${q.title} · ${q.artist}`:'Cuando haya gente en la fila, tocá «Que cante el siguiente».';
-  $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';say('La letra aparece acá y en la tele.');return}
+  $('nBar').style.width='0';$('nT').textContent=$('nD').textContent='0:00';$('nLine').innerHTML='';return}
  $('nState').textContent=c.mode==='count'?'Preparándose…':c.mode==='end'?'Terminó':c.bingo?'Sonando':'Cantando ahora';
  if(c.bingo){$('nWho').textContent='Tema '+c.n;$('nSong').innerHTML=c.reveal?esc(`${c.it.title} · ${c.it.artist}`):'<span class="hidden-t">• • • oculto • • •</span>'}
  else{$('nWho').textContent=c.it.who||c.it.title;$('nSong').textContent=`${c.it.title} · ${c.it.artist}`}
