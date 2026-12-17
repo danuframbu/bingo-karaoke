@@ -823,12 +823,12 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bf
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const bg=BINGO(),first=bg&&!S.done.some(x=>x.bingo),INTRO=4.2,SUB=bg&&S.vozBg==='subida',wait=bg?(SUB?0.7:S.vozBg==='latido'?1.7:0)+(first?INTRO:0):COUNT;// 1.er tema del bingo: presentación «Let the music PLAY!» + aplausos, después los latidos// bingo con latido: 3 latidos de respiro antes del tema (y siguen mientras Spotify carga)if(bg&&S.vozBg!=='latido')bgSnd();
+ const bg=BINGO(),first=bg&&!S.done.some(x=>x.bingo),INTRO=2.5,SUB=bg&&S.vozBg==='subida',wait=bg?(SUB?0.7:S.vozBg==='latido'?1.7:0)+(first?INTRO:0):COUNT;// 1.er tema del bingo: presentación «Let the music PLAY!» + aplausos, después los latidos// bingo con latido: 3 latidos de respiro antes del tema (y siguen mientras Spotify carga)if(bg&&S.vozBg!=='latido')bgSnd();
  const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+wait*1000,userPaused:false,started:false,bg:bgPick(it),bingo:bg,n:bg?S.done.filter(x=>x.bingo).length+1:0,reveal:false};
  if(first){me.intro=true;setTimeout(()=>{if(cur!==me)return;me.intro=false;pub();beatRun(me)},INTRO*1000)}
  // «subida con brillo»: sube 2,2 s y el remate cae justo cuando entran la música y la letra (Spotify se pide 1,5 s antes, en silencio)
  if(SUB){const t0=(first?INTRO:0)*1000;me.hitAt=performance.now()+t0+2200;setTimeout(()=>{if(cur===me&&me.mode==='count')bgSnd(true)},t0)}
- renderQueue();renderNow();pub();if(!bg||first)voz('a');if(bg&&!first)beatRun(me);
+ renderQueue();renderNow();pub();if(!bg)voz('a');// en el bingo el arranque va sin voz (solo el cartel en la tele)if(bg&&!first)beatRun(me);
  const prep=(async()=>{const p=parseLyr(await getLyr(it));if(cur!==me)return;
   if(!p.L.length)Object.assign(p,{sync:false,L:[{t:null,x:'No encontré la letra de esta canción.'},{t:null,x:'¡A cantar de memoria!'}]});
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
