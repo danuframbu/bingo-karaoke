@@ -1062,7 +1062,7 @@ const roomRender=async()=>{const on=!!ROOM.code;document.body.classList.toggle('
  try{await qrLib();const q=qrcode(0,'M');q.addData(link);q.make();$('roomQr').innerHTML=$('clRoomQr').innerHTML=q.createSvgTag({cellSize:5,margin:2})}catch(e){$('roomQr').hidden=true}};
 $('bRoom').onclick=()=>{ROOM.code=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');try{localStorage.setItem(K+':sala',ROOM.code)}catch(e){}listen();syncQ();lastNow='';pubNow();roomRender();$('cfg').open=true};
 $('bRoomOff').onclick=()=>{ROOM.code='';listen();try{localStorage.removeItem(K+':sala')}catch(e){}roomRender();renderNow()};
-$('bCel').onclick=()=>{ROOM.pair=1;if(!ROOM.code)$('bRoom').click();else roomRender()};
+$('bCel').onclick=()=>{ROOM.pair=1;if(ROOM.free&&ROOM.conns.size){ROOM.free=0;send({t:'ctl',pc:0})}/* si el celu ya estaba conectado y se eligió la compu, «Usar el celu» le devuelve el control */if(!ROOM.code)$('bRoom').click();else roomRender()};
 $('clClose').onclick=()=>{ROOM.pair=0;roomRender()};
 listen();roomRender();setInterval(roomRender,5000);
 setInterval(()=>{if(ROOM.code&&!isRemote())send({t:'alive'})},10000);
