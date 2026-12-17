@@ -381,6 +381,10 @@ const warm=async()=>{if(sp.warm||!spOn()||cur||isRemote()||document.hidden)retur
  try{sp.pl.activateElement?.();await sp.pl.setVolume(0);sp.want=uri;await api('/me/player/play?device_id='+sp.dev,{method:'PUT',body:JSON.stringify({uris:[uri]})});
   await new Promise(r=>setTimeout(r,1800));if(!cur){await sp.pl.pause().catch(()=>{});sp.want=null}}catch(e){sp.warm=0}
  sp.pl.setVolume(S.vol/100).catch(()=>{})};
+// El primer tema después de abrir la página a veces "suena" para Spotify pero sin audio (Chrome con la ventana tapada por la tele).
+// Pausa y play lo destraba (lo comprobó Daniela desde el celu), así que la compu lo hace sola una vez.
+const kick=async c0=>{if(cur!==c0||cur.userPaused||!sp.pl)return;try{sp.pl.activateElement?.();await sp.pl.pause();await new Promise(r=>setTimeout(r,350));if(cur===c0&&!cur.userPaused)await sp.pl.resume()}catch(e){}};
+addEventListener('pointerdown',()=>{try{sp.pl?.activateElement?.()}catch(e){}},true);
 const tvOpen=()=>Date.now()-(lastSeen||0)<5000;
 addEventListener('pointerdown',()=>setTimeout(()=>{if(tvOpen())warm()},100),true);
 $('bScreen').onclick=()=>{setTimeout(warm,100);const w=window.open('pantalla.html','karaoke-pantalla','popup,width=1280,height=720');if(!w)say('El navegador bloqueó la ventana. Permití las ventanas emergentes para esta página.');else w.focus()};
@@ -446,7 +450,7 @@ const spInit=async()=>{const qs=new URLSearchParams(location.search);
    // Spotify a veces manda primero el estado del tema anterior (otra posición, pausado): si no es el tema que pedimos, lo ignoramos
    const tr=x.track_window?.current_track,want=sp.want;if(want&&tr&&tr.uri!==want&&tr.linked_from?.uri!==want)return;
    sp.pos=x.position;sp.at=performance.now();sp.paused=x.paused;
-   if(cur&&cur.eng?.kind==='sp'&&!x.paused&&x.position>0)cur.started=true;
+   if(cur&&cur.eng?.kind==='sp'&&!x.paused&&x.position>0){if(!cur.started&&!sp.kicked){sp.kicked=1;const c0=cur;setTimeout(kick,900,c0)}cur.started=true}
    if(cur&&cur.eng?.kind==='sp'&&cur.mode==='sing'){
     if(cur.started&&x.paused&&x.position===0&&!cur.userPaused)finish();else pubT()}});
   ['initialization_error','authentication_error','account_error','playback_error'].forEach(ev=>pl.addListener(ev,({message})=>spStatus(ev==='account_error'?'Hace falta Spotify Premium.':ev==='initialization_error'?'Este navegador no puede reproducir Spotify. Probá con Chrome en la compu.':ev==='authentication_error'?'Se venció la conexión: tocá Desconectar y volvé a conectar.':'Spotify: '+message)));
