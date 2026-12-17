@@ -284,7 +284,7 @@ body:not(.bingo) .b-only{display:none!important}
     <h4>Voz de la presentadora</h4>
     <p class="note" style="margin-top:0">Al arrancar suena «Let the music play!» y al terminar «Shantay, you stay!», con aplausos. Con el botón «Voces» las apagás y quedan solo los aplausos.</p>
     <label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
-    <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="latido">Latido suave (mientras carga)</option><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
+    <label class="lbl" for="vozBg">Sonido entre tema y tema del bingo</label><select id="vozBg" style="width:auto"><option value="subida">Subida con brillo</option><option value="latido">Latido suave (mientras carga)</option><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
     <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button><button class="sm" id="vozT3">Escuchar el del bingo</button></div>
    </section>
    <section id="fBox">
@@ -584,9 +584,9 @@ const fClean=async id=>{if(!id.startsWith('u:')||FS.groups.some(g=>g.items.inclu
 fRender();$('cfg').addEventListener('toggle',()=>{if($('cfg').open)fRender()});
 
 /* ---------- voz de la presentadora ---------- */
-const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3'),sashay:new Audio('voces/final-sashay.mp3'),hit:new Audio('voces/bingo-hit.mp3'),next:new Audio('voces/bingo-next.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
+const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3'),sashay:new Audio('voces/final-sashay.mp3'),hit:new Audio('voces/bingo-hit.mp3'),next:new Audio('voces/bingo-next.mp3'),subida:new Audio('voces/bingo-subida.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
 if(!S.vozFin)S.vozFin='rupaul';$('vozFin').value=S.vozFin;$('vozFin').onchange=e=>{S.vozFin=e.target.value;save()};
-if(!S.vozBgV4){S.vozBg='latido';S.vozBgV4=1}$('vozBg').value=S.vozBg;const vozT3Show=()=>$('vozT3').hidden=S.vozBg==='no';vozT3Show();$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();vozT3Show();bgSnd(true)};
+if(!S.vozBgV5){S.vozBg='subida';S.vozBgV5=1;S.vozBgV4=1}$('vozBg').value=S.vozBg;const vozT3Show=()=>$('vozT3').hidden=S.vozBg==='no';vozT3Show();$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();vozT3Show();bgSnd(true)};
 if(S.voz===undefined)S.voz=true;
 const vozShow=()=>{$('vozBtn').textContent='Voces: '+(S.voz?'sí':'no');$('vozBtn').setAttribute('aria-pressed',S.voz)};vozShow();
 $('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
@@ -660,7 +660,7 @@ const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').repla
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);S.bgOver=false;save();
  $('bgMsg').textContent=`Listo: ${T.length} temas mezclados. Cuando todos tengan su cartón, tocá «Empezar el bingo».`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
 window.__bingoLoad=bingoLoad;
-const GAP=1.5,gap=()=>S.vozBg==='latido'?3.6:GAP;// pausa real entre temas (latidos + carga de Spotify)
+const GAP=1.5,gap=()=>S.vozBg==='latido'?3.6:S.vozBg==='subida'?3:GAP;// pausa real entre temas (latidos + carga de Spotify)
 /* Simulación: con N temas y P cartones de 24 temas al azar, en qué tema sale la primera línea y el primer cartón lleno (mediana) */
 const SIM={};const bgSim=(n,P)=>{const G=bgG(),K=bgK(),FR=G%2?(G*G-1)/2:-1,k=n+'|'+P+'|'+G;if(SIM[k])return SIM[k];n=Math.max(K+1,n);P=Math.max(1,P);const L1=[],F=[];
  const R5=[...Array(G).keys()],lines=[];for(const i of R5){lines.push(R5.map(j=>i*G+j));lines.push(R5.map(j=>j*G+i))}lines.push(R5.map(j=>j*G+j),R5.map(j=>j*G+G-1-j));
@@ -816,17 +816,19 @@ let AC=null;const thump=(t,v)=>{const o=AC.createOscillator(),g=AC.createGain();
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.25)};
 const beat1=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume?.();const t=AC.currentTime+.02,v=Math.max(.25,S.vol/100)*.9;thump(t,v);thump(t+.24,v*.7)}catch(e){}};
 const beatRun=me=>{if(S.vozBg!=='latido')return;let n=0;const go=()=>{if(cur!==me||me.mode!=='count'||n++>20)return;me.lb=performance.now();beat1();setTimeout(go,850)};go()};
-const bgSnd=force=>{if(S.vozBg==='latido'){if(force)beat1();return}const a=VOZ[S.vozBg];if(!a||(!S.voz&&!force))return;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
+const bgSnd=force=>{if(S.vozBg==='latido'){if(force)beat1();return}if(S.vozBg==='subida'){if(force){const a=VOZ.subida;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}}return}const a=VOZ[S.vozBg];if(!a||(!S.voz&&!force))return;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
 const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bfStop();bfRender()}
  if(cur){stopCur();if(cur.mode==='sing')S.done.push(cur.bingo?{...cur.it,bingo:true}:cur.it)}
  const it=S.queue[0];
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const bg=BINGO(),first=bg&&!S.done.some(x=>x.bingo),INTRO=4.2,wait=bg?(S.vozBg==='latido'?1.7:0)+(first?INTRO:0):COUNT;// 1.er tema del bingo: presentación «Let the music PLAY!» + aplausos, después los latidos// bingo con latido: 3 latidos de respiro antes del tema (y siguen mientras Spotify carga)if(bg&&S.vozBg!=='latido')bgSnd();
+ const bg=BINGO(),first=bg&&!S.done.some(x=>x.bingo),INTRO=2.5,SUB=bg&&S.vozBg==='subida',wait=bg?(SUB?0.7:S.vozBg==='latido'?1.7:0)+(first?INTRO:0):COUNT;// 1.er tema del bingo: presentación «Let the music PLAY!» + aplausos, después los latidos// bingo con latido: 3 latidos de respiro antes del tema (y siguen mientras Spotify carga)if(bg&&S.vozBg!=='latido')bgSnd();
  const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+wait*1000,userPaused:false,started:false,bg:bgPick(it),bingo:bg,n:bg?S.done.filter(x=>x.bingo).length+1:0,reveal:false};
  if(first){me.intro=true;setTimeout(()=>{if(cur!==me)return;me.intro=false;pub();beatRun(me)},INTRO*1000)}
- renderQueue();renderNow();pub();if(!bg||first)voz('a');if(bg&&!first)beatRun(me);
+ // «subida con brillo»: sube 2,2 s y el remate cae justo cuando entran la música y la letra (Spotify se pide 1,5 s antes, en silencio)
+ if(SUB){const t0=(first?INTRO:0)*1000;me.hitAt=performance.now()+t0+2200;setTimeout(()=>{if(cur===me&&me.mode==='count')bgSnd(true)},t0)}
+ renderQueue();renderNow();pub();if(!bg)voz('a');// en el bingo el arranque va sin voz (solo el cartel en la tele)if(bg&&!first)beatRun(me);
  const prep=(async()=>{const p=parseLyr(await getLyr(it));if(cur!==me)return;
   if(!p.L.length)Object.assign(p,{sync:false,L:[{t:null,x:'No encontré la letra de esta canción.'},{t:null,x:'¡A cantar de memoria!'}]});
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
@@ -837,7 +839,7 @@ const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bf
  try{me.eng.vol(mute?0:S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
  // esperar a que Spotify de verdad empiece a sonar (así la letra no arranca antes que la música)
  if(me.eng.kind==='sp'){const t0=performance.now();while(cur===me&&!me.started&&performance.now()-t0<6000)await new Promise(r=>setTimeout(r,80))}
- if(mute){const t1=performance.now();while(cur===me&&performance.now()-t1<1400)await new Promise(r=>setTimeout(r,50));// que el audio ya esté fluyendo
+ if(mute){const t1=performance.now();while(cur===me&&(me.hitAt?performance.now()<me.hitAt||performance.now()-t1<500:performance.now()-t1<1400))await new Promise(r=>setTimeout(r,50));// que el audio ya esté fluyendo
   if(S.vozBg==='latido')while(cur===me&&me.lb&&performance.now()-me.lb<620)await new Promise(r=>setTimeout(r,30));// cerrar justo después de un latido
   if(cur===me){me.eng.vol(S.vol/100);if(me.clipEnd)me.clipEnd+=(performance.now()-t1)/1000}}
  if(cur!==me)return;me.mode='sing';me.w0=performance.now();me.wp=0;renderNow();pub();
