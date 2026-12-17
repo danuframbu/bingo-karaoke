@@ -295,7 +295,7 @@ body:not(.bingo) .b-only{display:none!important}
     <h4><span class="k-only">Voz de la presentadora</span><span class="b-only">Sonido entre temas</span></h4>
     <div class="k-only"><label class="lbl" for="vozFin">Voz del final</label><select id="vozFin" style="width:auto"><option value="rupaul">RuPaul</option><option value="diva">La diva de la app</option></select>
     <div class="row"><button class="sm" id="vozT1">Escuchar el arranque</button><button class="sm" id="vozT2">Escuchar el final</button></div></div>
-    <div class="b-only"><label class="sr" for="vozBg">Sonido entre temas</label><select id="vozBg" style="width:auto"><option value="subida">Subida con brillo</option><option value="latido">Latido suave (mientras carga)</option><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
+    <div class="b-only"><label class="sr" for="vozBg">Sonido entre temas</label><select id="vozBg" style="width:auto"><option value="eco-brillo">Eco profundo + campanita brillante</option><option value="eco-hoy">Eco profundo + campanita de siempre</option><option value="eco-ding">Eco profundo + ding-ding</option><option value="subida">Subida con brillo</option><option value="latido">Latido suave (mientras carga)</option><option value="no">Ninguno</option><option value="next">«Next, honey!»</option><option value="hit">«Hit it!»</option></select>
     <div class="row"><button class="sm" id="vozT3">Escuchar</button></div></div>
    </section>
    <section id="fBox" class="pc-only">
@@ -590,16 +590,21 @@ const fClean=async id=>{if(!id.startsWith('u:')||FS.groups.some(g=>g.items.inclu
 fRender();$('cfg').addEventListener('toggle',()=>{if($('cfg').open)fRender()});
 
 /* ---------- voz de la presentadora ---------- */
-const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3'),sashay:new Audio('voces/final-sashay.mp3'),hit:new Audio('voces/bingo-hit.mp3'),next:new Audio('voces/bingo-next.mp3'),subida:new Audio('voces/bingo-subida.mp3')};Object.values(VOZ).forEach(a=>a.preload='auto');
+const VOZ={ap:new Audio('voces/aplausos.mp3'),a:new Audio('voces/arranque.mp3'),rupaul:new Audio('voces/final-rupaul.mp3'),diva:new Audio('voces/final.mp3'),sashay:new Audio('voces/final-sashay.mp3'),hit:new Audio('voces/bingo-hit.mp3'),next:new Audio('voces/bingo-next.mp3'),subida:new Audio('voces/bingo-subida.mp3')};
+/* «eco profundo»: el tema baja rápido mientras suena un golpe grave que se va en eco (Spotify solo deja manejar el volumen), y la campanita cae cuando entra el tema nuevo */
+const ECOS={'eco-brillo':[1,2,3].map(i=>new Audio(`voces/bingo-brillo-${i}.mp3`)),'eco-hoy':[new Audio('voces/bingo-campana-hoy.mp3')],'eco-ding':[1,2,3].map(i=>new Audio(`voces/bingo-ding-${i}.mp3`))},BOOM=[1,2,3].map(i=>new Audio(`voces/bingo-eco-${i}.mp3`));[...Object.values(ECOS).flat(),...BOOM].forEach(a=>a.preload='auto');let ecoN=0;
+const ECO=()=>!!ECOS[S.vozBg],RISE=()=>S.vozBg==='subida'||ECO();
+const playA=(a,k=1)=>{try{a.currentTime=0;a.volume=Math.min(1,Math.max(.3,S.vol/100)*k);a.play().catch(()=>{})}catch(e){}};
+const ECO_T=0.6;const ecoOut=me=>{me.eco=true;const v=S.vol/100,N=10;playA(BOOM[ecoN%BOOM.length]);for(let j=1;j<=N;j++)setTimeout(()=>{if(cur===me&&me.mode==='sing')me.eng.vol(v*Math.pow(1-j/N,2))},j*ECO_T*1000/N);setTimeout(()=>{if(cur===me&&me.mode==='sing')finish()},ECO_T*1000+50)};
 if(!S.vozFin)S.vozFin='rupaul';$('vozFin').value=S.vozFin;$('vozFin').onchange=e=>{S.vozFin=e.target.value;save()};
-if(!S.vozBgV5){S.vozBg='subida';S.vozBgV5=1;S.vozBgV4=1}$('vozBg').value=S.vozBg;const vozT3Show=()=>$('vozT3').hidden=S.vozBg==='no';vozT3Show();$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();vozT3Show();bgSnd(true)};
+if(!S.vozBgV6){S.vozBg='eco-brillo';S.vozBgV6=S.vozBgV5=S.vozBgV4=1}$('vozBg').value=S.vozBg;const vozT3Show=()=>$('vozT3').hidden=S.vozBg==='no';vozT3Show();$('vozBg').onchange=e=>{S.vozBg=e.target.value;save();vozT3Show();bgSnd(true)};
 if(S.voz===undefined)S.voz=true;
 const vozShow=()=>{$('vozBtn').textContent='Voces: '+(S.voz?'sí':'no');$('vozBtn').setAttribute('aria-pressed',S.voz)};vozShow();
 $('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
 const autoShow=()=>{$('autoBtn').textContent='Siguiente: '+(S.auto?'solo':'a mano');$('autoBtn').setAttribute('aria-pressed',!!S.auto)};autoShow();
 $('autoBtn').onclick=()=>{S.auto=!S.auto;save();autoShow();if(!S.auto&&cur?.autoT){clearTimeout(cur.autoT);cur.autoT=0}renderNow()};
 const voz=(k,force)=>{const a=(S.voz||force)?VOZ[k==='f'?S.vozFin:k]:VOZ.ap;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
-$('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);$('vozT3').onclick=()=>bgSnd(true);
+$('vozT1').onclick=()=>voz('a',1);$('vozT2').onclick=()=>voz('f',1);$('vozT3').onclick=()=>{if(ECO()){playA(BOOM[0]);setTimeout(()=>bgSnd(true),ECO_T*1000)}else bgSnd(true)};
 
 /* ---------- modo bingo ---------- */
 if(!S.modo)S.modo='karaoke';if(S.bgDur===undefined)S.bgDur='auto';if(S.bgMin===undefined)S.bgMin='20';if(S.bgFrom===undefined||S.bgFrom==='0.3')S.bgFrom='coro';
@@ -668,7 +673,7 @@ const bingoLoad=async(T,id)=>{const name=(PL.find(p=>p.id===id)?.name||'').repla
  if(cur)endAll();S.queue=T.map(t=>({...t,who:'',pl:id,id:'k'+(S.seq++)}));S.done=S.done.filter(x=>!x.bingo);S.bgOver=false;save();
  $('bgMsg').textContent=`Listo: ${T.length} temas mezclados.`;renderQueue();renderNow();bgCardsShow();bgEst();if(S.queue[0])getLyr(S.queue[0]).catch(()=>{})};
 window.__bingoLoad=bingoLoad;
-const GAP=1.5,gap=()=>S.vozBg==='latido'?3.6:S.vozBg==='subida'?3:GAP;// pausa real entre temas (latidos + carga de Spotify)
+const GAP=1.5,gap=()=>S.vozBg==='latido'?3.6:RISE()?3:GAP;// pausa real entre temas (latidos + carga de Spotify)
 /* Simulación: con N temas y P cartones de 24 temas al azar, en qué tema sale la primera línea y el primer cartón lleno (mediana) */
 const SIM={};const bgSim=(n,P)=>{const G=bgG(),K=bgK(),FR=G%2?(G*G-1)/2:-1,k=n+'|'+P+'|'+G;if(SIM[k])return SIM[k];n=Math.max(K+1,n);P=Math.max(1,P);const L1=[],F=[];
  const R5=[...Array(G).keys()],lines=[];for(const i of R5){lines.push(R5.map(j=>i*G+j));lines.push(R5.map(j=>j*G+i))}lines.push(R5.map(j=>j*G+j),R5.map(j=>j*G+G-1-j));
@@ -824,14 +829,14 @@ let AC=null;const thump=(t,v)=>{const o=AC.createOscillator(),g=AC.createGain();
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.25)};
 const beat1=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume?.();const t=AC.currentTime+.02,v=Math.max(.25,S.vol/100)*.9;thump(t,v);thump(t+.24,v*.7)}catch(e){}};
 const beatRun=me=>{if(S.vozBg!=='latido')return;let n=0;const go=()=>{if(cur!==me||me.mode!=='count'||n++>20)return;me.lb=performance.now();beat1();setTimeout(go,850)};go()};
-const bgSnd=force=>{if(S.vozBg==='latido'){if(force)beat1();return}if(S.vozBg==='subida'){if(force){const a=VOZ.subida;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}}return}const a=VOZ[S.vozBg];if(!a||(!S.voz&&!force))return;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
+const bgSnd=force=>{if(S.vozBg==='latido'){if(force)beat1();return}if(ECO()){if(force){const L=ECOS[S.vozBg];playA(L[ecoN++%L.length])}return}if(S.vozBg==='subida'){if(force){const a=VOZ.subida;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}}return}const a=VOZ[S.vozBg];if(!a||(!S.voz&&!force))return;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
 const startNext=async()=>{if(!S.queue.length)return;if(ed)closeEd();if(bfEng){bfStop();bfRender()}
  if(cur){stopCur();if(cur.mode==='sing')S.done.push(cur.bingo?{...cur.it,bingo:true}:cur.it)}
  const it=S.queue[0];
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
  S.queue.shift();save();
  if(it.src==='sp')sp.pl.activateElement?.();
- const bg=BINGO(),first=bg&&!S.done.some(x=>x.bingo),INTRO=2.5,SUB=bg&&S.vozBg==='subida',wait=bg?(SUB?0.7:S.vozBg==='latido'?1.7:0)+(first?INTRO:0):COUNT;if(bg&&S.vozBg!=='latido')bgSnd();// 1.er tema del bingo: cartel «¡Arranca el bingo!» y después el sonido entre temas
+ const bg=BINGO(),first=bg&&!S.done.some(x=>x.bingo),INTRO=2.5,SUB=bg&&RISE(),wait=bg?(SUB?0.7:S.vozBg==='latido'?1.7:0)+(first?INTRO:0):COUNT;if(bg&&S.vozBg!=='latido')bgSnd();// 1.er tema del bingo: cartel «¡Arranca el bingo!» y después el sonido entre temas
  const me=cur={it,mode:'count',eng:null,L:[],sync:false,i:0,off:0,endsAt:Date.now()+wait*1000,userPaused:false,started:false,bg:bgPick(it),bingo:bg,n:bg?S.done.filter(x=>x.bingo).length+1:0,reveal:false};
  if(first){me.intro=true;setTimeout(()=>{if(cur!==me)return;me.intro=false;pub();beatRun(me)},INTRO*1000)}
  // «subida con brillo»: sube 2,2 s y el remate cae justo cuando entran la música y la letra (Spotify se pide 1,5 s antes, en silencio)
@@ -911,6 +916,8 @@ const tick=()=>{const c=cur;if(!c||c.mode!=='sing'||!c.eng)return;
  $('nT').textContent=mmss(t);$('nD').textContent=mmss(d);$('nBar').style.width=d?Math.min(100,t/d*100)+'%':'0';
  if(c.sync){const tt=t+c.off;let i=-1;for(let j=0;j<c.L.length;j++){if(c.L[j].t<=tt)i=j;else break}if(i!==c.i){c.i=i;renderLine();pubT()}}
  if(c.bingo){const wl=c.clipEnd&&c.w0?c.clipEnd-(c.clipFrom||0)+1.5-(performance.now()-c.w0-(c.wp||0))/1000:null,left=c.clipEnd?Math.min(c.clipEnd-t,wl??1e9):null;$('nD').textContent=left!=null?'pasa en '+mmss(Math.max(0,Math.ceil(left))):mmss(d)}
+ if(c.eco)return;/* el eco ya está sonando: pasa solo al terminar */
+ if(ECO()&&c.clipEnd&&!c.userPaused&&(t>=c.clipEnd-ECO_T||(c.w0&&(performance.now()-c.w0-(c.wp||0))/1000>=c.clipEnd-(c.clipFrom||0)+1.5-ECO_T))){ecoOut(c);return}
  if(c.clipEnd&&t>=c.clipEnd)return finish();
  // respaldo con el reloj de la compu: si Spotify no avisa bien la posición, igual pasa al siguiente a tiempo
  if(c.clipEnd&&c.w0&&!c.userPaused&&(performance.now()-c.w0-(c.wp||0))/1000>=c.clipEnd-(c.clipFrom||0)+1.5)return finish();
