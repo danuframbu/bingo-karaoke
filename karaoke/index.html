@@ -604,7 +604,7 @@ $('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
 /* música de fondo del karaoke: un loop bajito desde el aplauso hasta que arranca la próxima canción */
 const FON=new Audio('voces/fondo.mp3');FON.loop=true;FON.preload='auto';let fonT=0,fonW=0;
 const fonFade=(to,ms,done)=>{clearInterval(fonT);const from=FON.volume,n=Math.max(1,Math.round(ms/50));let i=0;fonT=setInterval(()=>{i++;try{FON.volume=Math.max(0,Math.min(1,from+(to-from)*i/n))}catch(e){}if(i>=n){clearInterval(fonT);done&&done()}},50)};
-const fonOn=()=>{clearTimeout(fonW);if(S.fondo===false||BINGO())return;fonW=setTimeout(()=>{if(cur&&cur.mode!=='end')return;try{FON.volume=0;const p=FON.play();p&&p.catch(()=>{})}catch(e){}fonFade(.35*S.vol/100,2500)},2500)};
+const fonOn=()=>{clearTimeout(fonW);if(S.fondo===false||BINGO())return;fonW=setTimeout(()=>{if(cur&&cur.mode!=='end')return;try{FON.volume=0;if(FON.duration)FON.currentTime=Math.random()*FON.duration;/* entra desde un punto al azar */const p=FON.play();p&&p.catch(()=>{})}catch(e){}fonFade(.35*S.vol/100,2500)},2500)};
 const fonOff=()=>{clearTimeout(fonW);if(FON.paused)return;fonFade(0,900,()=>{try{FON.pause()}catch(e){}})};
 const fonShow=()=>{$('fonBtn').textContent='Música de fondo: '+(S.fondo!==false?'sí':'no');$('fonBtn').setAttribute('aria-pressed',S.fondo!==false)};fonShow();
 $('fonBtn').onclick=()=>{S.fondo=S.fondo===false;save();fonShow();if(S.fondo===false)fonOff();else if(!cur||cur.mode==='end')fonOn()};
