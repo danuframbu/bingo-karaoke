@@ -389,7 +389,7 @@ const say=m=>{$('nLine').innerHTML='<span>'+esc(m)+'</span>'};
 /* «calentar» el sonido: Chrome no deja empezar a sonar una página que quedó tapada (por la ventana de la tele en pantalla
    completa) si nunca sonó mientras se veía. Así que, con la página a la vista y después de un clic, hacemos sonar un tema
    en silencio un segundo y lo pausamos. Después ya puede sonar aunque la tele la tape. */
-const warm=async()=>{if(!sp.pl||sp.warm||!spOn()||cur||isRemote()||document.hidden)return;sp.warm=1;
+const warm=async()=>{if(!sp.pl||sp.warm||!spOn()||cur||isRemote()||document.hidden)return;sp.warm=1;sp.warmUntil=Date.now()+8000;/* mientras calienta, «seguir a Spotify» no debe tomar este tema como si alguien lo hubiera puesto */
  const uri=[...S.queue,...S.done].map(x=>x.uri).find(u=>/^spotify:track:/.test(u||''))||'spotify:track:4uLU6hMCjMI75M1A2tKUQC';
  try{sp.pl.activateElement?.();await sp.pl.setVolume(0);sp.want=uri;await api('/me/player/play?device_id='+sp.dev,{method:'PUT',body:JSON.stringify({uris:[uri]})});
   await new Promise(r=>setTimeout(r,1800));if(!cur){await sp.pl.pause().catch(()=>{});sp.want=null}}catch(e){sp.warm=0}
@@ -807,7 +807,7 @@ const mkFollow=it=>({kind:'follow',dur:it.dur,start(){},now:()=>(fol.pos+(fol.pl
  vol(v){api('/me/player/volume?volume_percent='+Math.round(v*100),{method:'PUT'}).catch(()=>{})},stop(){}});
 let polling=false;
 // en el bingo la app maneja todo: no seguimos lo que pase en Spotify (si no, un aviso viejo de Spotify reemplazaba el tema del bingo sin reloj)
-const follow=async()=>{if(polling||!sp.tok||ed||bfEng||BINGO()||cur?.bingo||cur?.mode==='count'||isRemote()||(cur&&performance.now()-(cur.w0||0)<6000))return;polling=true;
+const follow=async()=>{if(Date.now()<(sp.warmUntil||0))return;if(polling||!sp.tok||ed||bfEng||BINGO()||cur?.bingo||cur?.mode==='count'||isRemote()||(cur&&performance.now()-(cur.w0||0)<6000))return;polling=true;
  try{const j=await api('/me/player/currently-playing');const t0=performance.now();const tr=trackOf(j?.item);
   if(!tr||!j)return;
   if(cur&&j.item?.linked_from?.uri===cur.it.uri)tr.uri=cur.it.uri;// tema «re-enlazado» por Spotify: es el mismo
