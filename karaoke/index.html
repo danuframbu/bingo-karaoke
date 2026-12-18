@@ -197,7 +197,7 @@ body:not(.bingo) .b-only{display:none!important}
    <div class="row k-only" id="offRow" hidden style="align-items:center;margin-top:6px;flex-wrap:nowrap;gap:8px"><button class="sm" id="oPlus" title="La letra va atrasada: que aparezca antes">« Antes</button><output id="oVal" style="flex:1;text-align:center;font-size:.85em;white-space:nowrap">Letra a tiempo</output><button class="sm" id="oMin" title="La letra va adelantada: que aparezca después">Después »</button></div>
    <div class="ctl">
     <div id="lBox" hidden><button class="sm" id="lPrev">◀ Línea</button><button class="sm" id="lNext">Línea ▶</button></div>
-    <div class="k-only" style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm" id="vozBtn" aria-pressed="true">Voces: sí</button><button class="sm" id="fonBtn" aria-pressed="true" title="Un loop bajito entre canción y canción, hasta que arranca la siguiente">Música de fondo: sí</button><button class="sm" id="autoBtn" aria-pressed="false" title="Cuando alguien termina, ¿arranca solo el siguiente de la fila o esperás vos?">Siguiente: a mano</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm k-only" id="vozBtn" aria-pressed="true">Voces: sí</button><button class="sm" id="fonBtn" aria-pressed="true" title="Un loop bajito cuando no suena ningún tema">Música de fondo: sí</button><button class="sm k-only" id="autoBtn" aria-pressed="false" title="Cuando alguien termina, ¿arranca solo el siguiente de la fila o esperás vos?">Siguiente: a mano</button></div>
     <div><label for="vol">Volumen</label><input type="range" id="vol" min="0" max="100" value="85"></div>
     <details class="more"><summary>Más ajustes</summary><div>
      <div><button class="sm" id="fMin" aria-label="Letra más chica">A−</button><output id="fVal">Letra 100%</output><button class="sm" id="fPlus" aria-label="Letra más grande">A+</button></div>
@@ -607,13 +607,18 @@ if(!S.vozBgV6){S.vozBg='eco-brillo';S.vozBgV6=S.vozBgV5=S.vozBgV4=1}$('vozBg').v
 if(S.voz===undefined)S.voz=true;
 const vozShow=()=>{$('vozBtn').textContent='Voces: '+(S.voz?'sí':'no');$('vozBtn').setAttribute('aria-pressed',S.voz)};vozShow();
 $('vozBtn').onclick=()=>{S.voz=!S.voz;save();vozShow()};
-/* música de fondo del karaoke: un loop bajito desde el aplauso hasta que arranca la próxima canción */
-const FON=new Audio('voces/fondo.mp3');FON.loop=true;FON.preload='auto';let fonT=0,fonW=0;
-const fonFade=(to,ms,done)=>{clearInterval(fonT);const from=FON.volume,n=Math.max(1,Math.round(ms/50));let i=0;fonT=setInterval(()=>{i++;try{FON.volume=Math.max(0,Math.min(1,from+(to-from)*i/n))}catch(e){}if(i>=n){clearInterval(fonT);done&&done()}},50)};
-const fonOn=()=>{clearTimeout(fonW);if(S.fondo===false||BINGO())return;fonW=setTimeout(()=>{if(cur&&cur.mode!=='end')return;try{FON.volume=0;if(FON.duration)FON.currentTime=Math.random()*FON.duration;/* entra desde un punto al azar */const p=FON.play();p&&p.catch(()=>{})}catch(e){}fonFade(.35*S.vol/100,2500)},2500)};
-const fonOff=()=>{clearTimeout(fonW);if(FON.paused)return;fonFade(0,900,()=>{try{FON.pause()}catch(e){}})};
-const fonShow=()=>{$('fonBtn').textContent='Música de fondo: '+(S.fondo!==false?'sí':'no');$('fonBtn').setAttribute('aria-pressed',S.fondo!==false)};fonShow();
-$('fonBtn').onclick=()=>{S.fondo=S.fondo===false;save();fonShow();if(S.fondo===false)fonOff();else if(!cur||cur.mode==='end')fonOn()};
+/* música de fondo: un loop bajito en todo silencio (karaoke y bingo, cada uno con su sí/no). WebAudio: el loop no tiene corte */
+const FON={ctx:null,buf:null,src:null,g:null,on:false,w:0,t0:0};
+const fonCtx=()=>{if(!FON.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;FON.ctx=new C();FON.g=FON.ctx.createGain();FON.g.gain.value=0;FON.g.connect(FON.ctx.destination);
+  fetch('voces/fondo.wav').then(r=>r.arrayBuffer()).then(b=>FON.ctx.decodeAudioData(b)).then(b=>{FON.buf=b}).catch(()=>{})}if(FON.ctx.state==='suspended')FON.ctx.resume().catch(()=>{});return FON.ctx};
+const fonSi=()=>BINGO()?S.fondoB!==false:S.fondo!==false;
+const fonWant=()=>!isRemote()&&fonSi()&&!ed&&!bfEng&&(!cur||cur.mode==='end'||(cur.mode==='count'&&!cur.bingo));/* silencio muerto: sin tema sonando (en pausa no) */
+const fonOn=()=>{const c=fonCtx();if(!c||!FON.buf||FON.on)return;FON.on=true;const s=c.createBufferSource();s.buffer=FON.buf;s.loop=true;s.connect(FON.g);s.start(0,Math.random()*FON.buf.duration);FON.src=s;
+ const g=FON.g.gain,n=c.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(.3*S.vol/100,n+2.5)};
+const fonOff=()=>{FON.t0=0;if(!FON.on)return;FON.on=false;const c=FON.ctx,s=FON.src,g=FON.g.gain,n=c.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(0,n+.9);setTimeout(()=>{try{s.stop()}catch(e){}},1000)};
+setInterval(()=>{if(!audioOk())return;if(!fonWant()){fonOff();return}if(FON.on)return;fonCtx();if(!FON.t0)FON.t0=Date.now();else if(Date.now()-FON.t0>=2500)fonOn()},250);/* entra tras 2,5 s de silencio */
+const fonShow=()=>{const y=fonSi();$('fonBtn').textContent='Música de fondo: '+(y?'sí':'no');$('fonBtn').setAttribute('aria-pressed',y)};fonShow();
+$('fonBtn').onclick=()=>{if(BINGO())S.fondoB=S.fondoB===false;else S.fondo=S.fondo===false;save();fonShow();if(!fonSi())fonOff()};
 const autoShow=()=>{$('autoBtn').textContent='Siguiente: '+(S.auto?'solo':'a mano');$('autoBtn').setAttribute('aria-pressed',!!S.auto)};autoShow();
 $('autoBtn').onclick=()=>{S.auto=!S.auto;save();autoShow();if(!S.auto&&cur?.autoT){clearTimeout(cur.autoT);cur.autoT=0}renderNow()};
 const voz=(k,force)=>{const a=(S.voz||force)?VOZ[k==='f'?S.vozFin:k]:VOZ.ap;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
@@ -624,7 +629,7 @@ if(!S.modo)S.modo='karaoke';if(S.bgDur===undefined)S.bgDur='auto';if(S.bgMin===u
 const bgPlRender=()=>{const f=PL.filter(isFiesta);const L=f.length?f:PL;
  $('bgPl').innerHTML=L.length?L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''):'<option value="">Conectá Spotify para ver tus fiestas</option>';
  if(L.some(p=>p.id===S.bgPl))$('bgPl').value=S.bgPl};
-const modeShow=()=>{const b=BINGO();document.body.classList.toggle('bingo',b);$('mK').setAttribute('aria-pressed',!b);$('mB').setAttribute('aria-pressed',b);bgPlRender();if(b)try{fonOff()}catch(e){}};
+const modeShow=()=>{const b=BINGO();document.body.classList.toggle('bingo',b);$('mK').setAttribute('aria-pressed',!b);$('mB').setAttribute('aria-pressed',b);bgPlRender();try{fonShow();if(!fonSi())fonOff()}catch(e){}};
 const setMode=m=>{if(m===S.modo)return;if(isRemote()&&ROOM.conn?.open)send({t:'cmd',c:'modo',m,v:Date.now()});if(cur)endAll();S.modo=m;save();modeShow();renderQueue();renderNow();pub()};
 $('mK').onclick=()=>setMode('karaoke');$('mB').onclick=()=>setMode('bingo');
 $('bgDur').value=S.bgDur;$('bgFrom').value=S.bgFrom;
@@ -873,7 +878,7 @@ const startNext=async()=>{if(!S.queue.length)return;fonOff();if(ed)closeEd();if(
 const AUTO_WAIT=8;
 const finish=early=>{if(!cur||cur.mode!=='sing')return;stopCur();
  if(cur.bingo){cur.mode='end';S.done.push({...cur.it,bingo:true});save();if(S.queue.length&&S.bgDur!=='-1')return startNext();cur=null;renderQueue();renderNow();pub();return}
- cur.mode='end';if(!cur.pre){voz(early===true?'sashay':'f');fonOn()}S.done.push(cur.it);save();
+ cur.mode='end';if(!cur.pre){voz(early===true?'sashay':'f')}S.done.push(cur.it);save();
  if(S.auto&&S.queue.length){const me=cur;me.autoT=setTimeout(()=>{if(cur===me&&me.mode==='end'&&S.auto&&S.queue.length)startNext()},AUTO_WAIT*1000)}
  renderQueue();renderNow();pub()};
 const endAll=()=>{if(!cur)return;stopCur();if(cur.mode==='count')S.queue.unshift(cur.it);cur=null;save();renderQueue();renderNow();pub()};
@@ -936,7 +941,7 @@ const tick=()=>{const c=cur;if(!c||c.mode!=='sing'||!c.eng)return;
  // respaldo con el reloj de la compu: si Spotify no avisa bien la posición, igual pasa al siguiente a tiempo
  if(c.clipEnd&&c.w0&&!c.userPaused&&(performance.now()-c.w0-(c.wp||0))/1000>=c.clipEnd-(c.clipFrom||0)+1.5)return finish();
  /* karaoke: el aplauso y la voz entran 1 s antes del final, encima del cierre de la canción */
- if(!c.bingo&&!c.pre&&d&&c.eng.kind!=='follow'&&t>=d-1.4){c.pre=true;voz('f');fonOn()}
+ if(!c.bingo&&!c.pre&&d&&c.eng.kind!=='follow'&&t>=d-1.4){c.pre=true;voz('f')}
  if(d&&c.eng.kind!=='follow'&&t>=d-(c.eng.kind==='sp'?0.4:0.05))return finish();
  const now=Date.now();if(now-beat>1000){beat=now;pubT()}};
 const loop=()=>{requestAnimationFrame(loop);tick();edTick()};requestAnimationFrame(loop);
