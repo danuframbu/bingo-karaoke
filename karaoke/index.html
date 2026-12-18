@@ -251,6 +251,7 @@ body:not(.bingo) .b-only{display:none!important}
    <p class="note" id="findMsg"></p>
    <ul class="res" id="res"></ul>
    <div class="row"><button class="hot" id="bAdd" disabled>Anotar en la fila</button><button id="bEdPick" disabled>Ver o corregir la letra</button></div>
+   <div class="row" id="addAllRow" hidden><button class="sm" id="bAddAll">Poner toda la fiesta en la fila</button></div>
   </section>
  </div>
 
@@ -521,13 +522,14 @@ const linkFind=async(id,my)=>{$('findMsg').textContent='Buscando el tema del lin
  if(!t)t={src:'sp',uri:'spotify:track:'+id,title:'Tema de Spotify',artist:'',dur:0,img:''};
  if(my!==fT)return;found=[t];pick=t;renderRes();$('findMsg').textContent='Listo, es este. Poné quién canta y agregalo.'};
 const renderRes=()=>{$('res').innerHTML=found.map((x,i)=>`<li><button data-i="${i}" class="${pick===x?'on':''}" aria-pressed="${pick===x}">${x.img?`<img src="${esc(x.img)}" alt="">`:'<span class="ic" aria-hidden="true">♪</span>'}<span>${esc(x.title)}<em>${[x.artist,x.dur?mmss(x.dur):''].filter(Boolean).map(esc).join(' · ')}${OWN[x.uri]?' · letra corregida ✓':''}</em></span></button></li>`).join('');
- $('bAdd').disabled=$('bEdPick').disabled=!pick};
+ $('bAdd').disabled=$('bEdPick').disabled=!pick;$('addAllRow').hidden=!($('pl').value&&found.length>1);$('bAddAll').textContent=found.length===tracks.length?`Poner toda la fiesta en la fila (${found.length})`:`Poner estas ${found.length} en la fila`};
 $('find').oninput=()=>{clearTimeout(doFind.t);doFind.t=setTimeout(doFind,$('pl').value?50:350)};
 $('res').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick=found[+b.dataset.i];renderRes();(!$('who').value.trim()?$('who'):$('bAdd')).focus()};
 const addItem=it=>{const c={pl:S.pl,...it,id:'k'+(S.seq++)};S.queue.push(c);save();renderQueue();pub();getLyr(c)};
 $('bAdd').onclick=()=>{if(!pick)return;addItem({...pick,who:$('who').value.trim()||'Sin nombre'});
  $('who').value='';if(!$('pl').value){$('find').value='';found=[]}pick=null;renderRes();$('who').focus()};
 $('bEdPick').onclick=()=>pick&&openEd(pick);
+$('bAddAll').onclick=()=>{const b=$('bAddAll');if(!b.dataset.ok){b.dataset.ok=1;b.textContent=`¿Seguro? Tocá de nuevo para sumar ${found.length}`;setTimeout(()=>{delete b.dataset.ok;renderRes()},4000);return}delete b.dataset.ok;const w=$('who').value.trim()||'Sin nombre';found.forEach(t=>addItem({...t,who:w}));$('who').value='';renderRes()};/* para revisar las letras de una fiesta de corrido */
 $('who').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('find').focus()}};
 
 
