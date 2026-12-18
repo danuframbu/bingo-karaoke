@@ -417,13 +417,18 @@ const parseLyr=txt=>{const out=[];let sync=false;
  return{sync:false,L:out}};
 const toLrc=L=>L.map(l=>`[${fmtT(l.t)}]${l.x}`).join('\n');
 const LYC={};// base pública, en memoria por uri
+/* elegir bien la letra: hay subidas en la base con las primeras líneas amontonadas en los primeros segundos (en la tele pasaban volando) */
+const lrcT=txt=>[...String(txt).matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(\S?)/g)].filter(m=>m[3]).map(m=>+m[1]*60+ +m[2]);
+const lrcOk=txt=>{const t=lrcT(txt).slice(0,8);if(t.length<4)return true;let bad=0;for(let i=1;i<t.length;i++)if(t[i]-t[i-1]<0.7)bad++;return bad<2};
+const lrcVote=a=>{const f=a.map(z=>({z,d:z.duration||0,t:lrcT(z.syncedLyrics)[0]??0}));f.forEach(x=>x.v=f.filter(y=>Math.abs(y.d-x.d)<=3&&Math.abs(y.t-x.t)<=1.5).length);return f.sort((x,y)=>y.v-x.v)[0].z};/* la versión en la que coinciden más subidas */
 const baseLyr=async(it,force)=>{if(it.lrc)return it.lrc;if(!force&&LYC[it.uri]!==undefined)return LYC[it.uri];
  let j=null;let art=(it.artist||'').split(',')[0].trim();
  // versiones karaoke o instrumentales: buscamos la letra de la canción original
  const kar=/karaoke|instrumental|backing track|in the style of|originally performed|made famous|sing2|pista/i.test(it.title+' '+it.artist);
  if(kar){const m=it.title.match(/(?:originally performed by|in the style of|as made famous by|made famous by|popularized by|al estilo de|hecho famoso por)\s+([^()\[\]]+?)\s*(?:[)\]]|$|\s-\s)/i);art=m?m[1].trim():(/karaoke|instrumental|sing2|backing|pista/i.test(art)?'':art)}
  const tt=it.title.replace(/\s+-\s+.*$/,'').replace(/\s*[\(\[][^)\]]*[\)\]]/g,'').trim();
- const pickBest=a=>{const near=a.filter(z=>!it.dur||Math.abs((z.duration||0)-it.dur)<8);return near.find(z=>z.syncedLyrics)||a.find(z=>z.syncedLyrics)||a.find(z=>z.plainLyrics)||null};
+ const pickBest=a=>{const near=kar?[]:a.filter(z=>it.dur&&Math.abs((z.duration||0)-it.dur)<8);const ok=(near.length?near:a).filter(z=>z.syncedLyrics&&lrcOk(z.syncedLyrics)&&(/mix|remix|live|en vivo|dub|extended|acoustic|ac[uú]stic/i.test(it.title)||!/mix|remix|live|en vivo|dub|extended|acoustic|ac[uú]stic/i.test(z.trackName||'')));
+  if(ok.length)return lrcVote(ok);return a.find(z=>z.syncedLyrics&&lrcOk(z.syncedLyrics))||a.find(z=>z.plainLyrics)||null};
  const srch=async p=>{const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams(p));return r.ok?await r.json():[]};
  try{if(it.dur&&!kar){const r=await fetch('https://lrclib.net/api/get?'+new URLSearchParams({track_name:it.title,artist_name:art,duration:Math.round(it.dur)}));j=r.ok?await r.json():null}
   if(!j||!j.syncedLyrics){const b=pickBest(await srch(art?{track_name:tt,artist_name:art}:{track_name:tt}));if(b&&(b.syncedLyrics||!j))j=b}
