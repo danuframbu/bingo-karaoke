@@ -367,9 +367,9 @@ const DEMO={uri:'demo',src:'demo',title:'Arroz con leche',artist:'Canción tradi
 const K='karaoke:v1';
 const S={queue:[],done:[],size:100,vol:85,seq:1,pl:''};
 try{Object.assign(S,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}try{syncQ()}catch(e){}};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}try{syncQ()}catch(e){}try{INIT&&mDiff()}catch(e){}};
 let OWN={};try{OWN=JSON.parse(localStorage.getItem(K+':letras')||'{}')}catch(e){}// uri -> {lrc,title,artist}
-const saveOwn=()=>{try{localStorage.setItem(K+':letras',JSON.stringify(OWN))}catch(e){}ownMsg()};
+const saveOwn=()=>{try{localStorage.setItem(K+':letras',JSON.stringify(OWN))}catch(e){}ownMsg();try{INIT&&mDiff()}catch(e){}};
 const ownMsg=()=>{const n=Object.keys(OWN).length;$('ownMsg').textContent=n?`Corregiste ${n} letra${n>1?'s':''}. Bajate una copia de vez en cuando.`:'Las que corrijas quedan en esta compu.'};
 
 /* ---------- pantalla de la tele ---------- */
@@ -443,7 +443,7 @@ const SCOPE='streaming user-read-email user-read-private user-modify-playback-st
 const sp={cid:'',tok:null,dev:null,pl:null,pos:0,at:0,paused:true};
 const spLoad=()=>{try{return JSON.parse(localStorage.getItem(SPK)||'{}')}catch(e){return{}}};
 {const o=spLoad();sp.cid=o.cid||'';sp.tok=o.ktok||null}
-const spSave=()=>{try{const o=spLoad();o.cid=sp.cid;o.ktok=sp.tok;localStorage.setItem(SPK,JSON.stringify(o))}catch(e){}};
+const spSave=()=>{try{const o=spLoad();o.cid=sp.cid;o.ktok=sp.tok;localStorage.setItem(SPK,JSON.stringify(o))}catch(e){}try{INIT&&mDiff()}catch(e){}};
 const RED=location.origin+location.pathname;
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const spStatus=(m,ok)=>{$('spMsg').textContent=m;$('spMsg').className='st'+(ok?' ok':'')};
@@ -614,7 +614,7 @@ const fonCtx=()=>{if(!FON.ctx){const C=window.AudioContext||window.webkitAudioCo
 const fonSi=()=>BINGO()?S.fondoB!==false:S.fondo!==false;
 const fonWant=()=>!isRemote()&&fonSi()&&!ed&&!bfEng&&(!cur||cur.mode==='end'||(cur.mode==='count'&&!cur.bingo));/* silencio muerto: sin tema sonando (en pausa no) */
 const fonOn=()=>{const c=fonCtx();if(!c||!FON.buf||FON.on)return;FON.on=true;const s=c.createBufferSource();s.buffer=FON.buf;s.loop=true;s.connect(FON.g);s.start(0,Math.random()*FON.buf.duration);FON.src=s;
- const g=FON.g.gain,n=c.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(.3*S.vol/100,n+2.5)};
+ const g=FON.g.gain,n=c.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(.15*S.vol/100,n+2.5)};
 const fonOff=()=>{FON.t0=0;if(!FON.on)return;FON.on=false;const c=FON.ctx,s=FON.src,g=FON.g.gain,n=c.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(0,n+.9);setTimeout(()=>{try{s.stop()}catch(e){}},1000)};
 setInterval(()=>{if(!audioOk())return;if(!fonWant()){fonOff();return}if(FON.on)return;fonCtx();if(!FON.t0)FON.t0=Date.now();else if(Date.now()-FON.t0>=2500)fonOn()},250);/* entra tras 2,5 s de silencio */
 const fonShow=()=>{const y=fonSi();$('fonBtn').textContent='Música de fondo: '+(y?'sí':'no');$('fonBtn').setAttribute('aria-pressed',y)};fonShow();
@@ -1033,6 +1033,25 @@ const peerOpts=()=>/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?{host:lo
 const sendTo=(c,o)=>{try{if(c?.open){c.send(o);return true}}catch(e){}return false};
 const send=async o=>{if(!ROOM.code)return false;const m={...o,v:Date.now(),from:DEV};
  if(isRemote())return sendTo(ROOM.conn,m);let any=false;ROOM.conns.forEach(c=>{any=sendTo(c,m)||any});return any};
+/* «mis ajustes» viajan en el celu: letras corregidas, Antes/Después, arranques del bingo y Client ID.
+   Cada dato lleva la hora en que cambió; al conectarse, compu y celu se pasan todo y gana lo más nuevo. */
+const MT=(()=>{try{return JSON.parse(localStorage.getItem(K+':mt')||'{}')}catch(e){return{}}})();
+const mtSave=()=>{try{localStorage.setItem(K+':mt',JSON.stringify(MT))}catch(e){}};
+const mVals=()=>{const o={};for(const[u,v]of Object.entries(S.loff||{}))o['o:'+u]=v;for(const[u,v]of Object.entries(S.bf||{}))o['b:'+u]=v;for(const[u,v]of Object.entries(OWN))o['l:'+u]=v;if(sp.cid)o.cid=sp.cid;return o};
+let mSnap=null;
+const mDiff=()=>{const now=mVals(),J=Object.fromEntries(Object.entries(now).map(([k,v])=>[k,JSON.stringify(v)]));if(!mSnap){mSnap=J;return}
+ const ch=[...new Set([...Object.keys(mSnap),...Object.keys(J)])].filter(k=>J[k]!==mSnap[k]);mSnap=J;if(!ch.length)return;const t=Date.now();ch.forEach(k=>MT[k]=t);mtSave();mPush(ch)};
+const mBag=keys=>{const now=mVals();const o={};(keys||[...new Set([...Object.keys(now),...Object.keys(MT)])]).forEach(k=>o[k]=[k in now?now[k]:null,MT[k]||0]);return o};
+const mPush=keys=>{if(isRemote()?!(ROOM.conn?.open&&ROOM.gotQ):!ROOM.conns.size)return;send({t:'mios',m:mBag(keys)})};
+const mApply=m=>{const now=mVals();let so=false,ss=false,sc=false;
+ for(const[k,[v,t]]of Object.entries(m||{})){const have=k in now;if(!(t>(MT[k]||0)||(!have&&v!=null&&!(k in MT))))continue;
+  if(JSON.stringify(have?now[k]:null)===JSON.stringify(v)){if(t>(MT[k]||0))MT[k]=t;continue}
+  const u=k.slice(2);if(k==='cid'){if(v){sp.cid=v;sc=true}}
+  else if(k[0]==='o'){S.loff=S.loff||{};if(v==null)delete S.loff[u];else S.loff[u]=v;ss=true}
+  else if(k[0]==='b'){S.bf=S.bf||{};if(v==null)delete S.bf[u];else S.bf[u]=v;ss=true}
+  else if(k[0]==='l'){if(v==null)delete OWN[u];else if(typeof v?.lrc==='string')OWN[u]=v;else continue;so=true;delete LYC[u]}
+  MT[k]=t}
+ mtSave();mSnap=null;mDiff();if(ss)save();if(so)saveOwn();if(sc){spSave();try{spRender()}catch(e){}}if(cur&&!cur.bingo&&S.loff){cur.off=S.loff[cur.it.uri]||cur.off}};
 const slim=x=>({bingo:x.bingo||undefined,id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
 /* ajustes del bingo: lo que toques en el celu o en la compu vale para los dos (gana el último cambio) */
 const CFGK=['bgG','bgDur','bgMin','bgPpl','bgFrom','vozBg','bgPl'];
@@ -1045,9 +1064,10 @@ const pubNow=()=>{if(!ROOM.code||isRemote())return;const c=cur,wl=c?.clipEnd&&c.
  const n=c?{mode:c.mode,off:c.off||0,who:c.it.who,title:c.it.title,artist:c.it.artist,bingo:!!c.bingo,n:c.n,reveal:!!c.reveal,paused:!!c.userPaused,end:wl!=null&&!c.userPaused?Math.round(Date.now()+wl*1000):null,left:wl!=null?Math.round(wl):null,act:audioOk(),win:S.win||null}:{act:audioOk(),win:S.win||null};const k=JSON.stringify({...n,left:null,end:n.end?Math.round(n.end/4000):null});if(k===lastNow)return;lastNow=k;send({t:'now',now:n})};
 const cmd=async c=>{if(!ROOM.conn?.open){say('El celu no está conectado a la compu. Fijate que Frambu\'s esté abierta en la compu (con «Conectar el celu») y que los dos tengan internet. Si sigue, escaneá el QR de nuevo.');return}if(syncQ.t){clearTimeout(syncQ.t);await sendQ()}send({t:'cmd',c});$('nState').textContent='Enviado a la compu…';clearTimeout(cmd.t);cmd.t=setTimeout(()=>say('La compu no respondió. Probá de nuevo en unos segundos.'),6000)};
 const onMsg=async d=>{if(!d||d.from===DEV)return;
- if(d.t==='q'&&(isRemote()||d.v>ROOM.ver)){ROOM.ver=d.v;if(isRemote())ROOM.gotQ=1;applying=true;if(isRemote()&&d.modo&&d.modo!==S.modo){S.modo=d.modo;modeShow()}if(d.cfg&&(d.cfgV||0)>(S.cfgV||0)){Object.assign(S,d.cfg);S.cfgV=d.cfgV;cfgShow()}S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)){S.bgD=d.bgD;S.bgV=d.bgV;S.bgList=d.bgL||[];S.bgB=d.bgB;bgCardsShow()}else if(d.bgV===S.bgV&&d.bgB!=null&&S.bgB==null)S.bgB=d.bgB;save();applying=false;renderQueue();renderNow();pub()}
+ if(d.t==='q'&&(isRemote()||d.v>ROOM.ver)){ROOM.ver=d.v;if(isRemote()&&!ROOM.gotQ){ROOM.gotQ=1;setTimeout(()=>send({t:'mios',m:mBag()}),300)}applying=true;if(isRemote()&&d.modo&&d.modo!==S.modo){S.modo=d.modo;modeShow()}if(d.cfg&&(d.cfgV||0)>(S.cfgV||0)){Object.assign(S,d.cfg);S.cfgV=d.cfgV;cfgShow()}S.queue=d.queue||[];S.done=d.done||[];S.seq=Math.max(S.seq,d.seq||0);if(d.bgD!==undefined&&(d.bgV||0)>(S.bgV||0)){S.bgD=d.bgD;S.bgV=d.bgV;S.bgList=d.bgL||[];S.bgB=d.bgB;bgCardsShow()}else if(d.bgV===S.bgV&&d.bgB!=null&&S.bgB==null)S.bgB=d.bgB;save();applying=false;renderQueue();renderNow();pub()}
+ else if(d.t==='mios'){mApply(d.m)}
  else if(d.t==='now'){RN=d.now;clearTimeout(cmd.t);if(isRemote())renderNow()}
- else if(d.t==='hello'&&!isRemote()){sendQ();lastNow='';pubNow();send({t:'alive'});send({t:'ctl',pc:ROOM.free?1:0})}
+ else if(d.t==='hello'&&!isRemote()){sendQ();send({t:'mios',m:mBag()});lastNow='';pubNow();send({t:'alive'});send({t:'ctl',pc:ROOM.free?1:0})}
  else if(d.t==='ctl'&&isRemote()){ROOM.pc=d.pc;roomRender()}
  else if(d.t==='cmd'&&d.c==='modo'&&!isRemote()){send({t:'ack'});if(d.m==='karaoke'||d.m==='bingo')setMode(d.m)}/* el modo solo cambia en la compu cuando alguien lo toca en el celu */
  else if(d.t==='cmd'&&d.c==='celu'&&!isRemote()){ROOM.free=0;roomRender();send({t:'ack'});send({t:'ctl',pc:0})}
@@ -1089,7 +1109,7 @@ $('clQrB').onclick=()=>{ROOM.pair=2;roomRender()};$('clClose').onclick=()=>{ROOM
 listen();roomRender();setInterval(roomRender,5000);
 setInterval(()=>{if(ROOM.code&&!isRemote())send({t:'alive'})},10000);
 
-modeShow();renderQueue();renderNow();ownMsg();findHint();pub();INIT=1;bgEst();spInit();bgCardsShow();setTimeout(actShow,300);
+modeShow();renderQueue();renderNow();ownMsg();findHint();pub();INIT=1;bgEst();spInit();try{mDiff()}catch(e){}bgCardsShow();setTimeout(actShow,300);
 }
 </script>
 </body>
