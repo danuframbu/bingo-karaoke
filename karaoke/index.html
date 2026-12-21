@@ -867,7 +867,7 @@ const startNext=async()=>{if(!S.queue.length)return;fonOff();if(ed)closeEd();if(
   me.L=p.L;me.sync=p.sync;me.i=p.sync?-1:0;me.eng=mkEng(it);if(cur===me)pub()})();
  await Promise.all([prep,new Promise(r=>me.tm=setTimeout(r,wait*1000))]);
  if(cur!==me||!me.eng)return;
- let from=0;if(bg){const cs=S.bf?.[it.uri]!=null&&S.bgFrom!=='0'?{from:S.bf[it.uri]}:bgStart(me.sync?me.L:[],it.dur||0);from=it.dur?Math.min(cs.from,Math.max(0,it.dur-45)):cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+25));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
+ let from=0;if(bg){const cs=S.bf?.[it.uri]!=null&&S.bgFrom!=='0'?{from:S.bf[it.uri]}:bgStart(me.sync?me.L:[],it.dur||0);from=it.dur?Math.min(cs.from,Math.max(0,it.dur-45)):cs.from;const clip=clipSec();if(clip>0){me.clipEnd=Math.max(from+clip,Math.min(cs.end||0,from+clip+10));me.clipFrom=from}if(from&&me.eng.seek&&me.eng.kind==='clock')me.eng.seek(from)}
  const mute=bg&&me.eng.kind==='sp';// bingo: Spotify arranca en silencio y se sube junto con la letra, para que todo aparezca a la vez
  try{me.eng.vol(mute?0:S.vol/100);await me.eng.start(from);if(from&&me.eng.kind==='clock')me.eng.seek(from)}catch(e){say(e.message)}
  // esperar a que Spotify de verdad empiece a sonar (así la letra no arranca antes que la música)
