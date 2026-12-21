@@ -92,7 +92,7 @@ details h4{margin:0 0 4px;font-size:18px}
 code{background:var(--bg);padding:2px 8px;border-radius:8px;overflow-wrap:anywhere;font-size:14px}
 .st{font-weight:800}
 .st.ok{color:var(--ok)}
-.remote .ctl,.remote #bRestart,.remote #scrMsg,.remote .bar {display:none!important}
+.remote .ctl>:not(.fonRow),.remote #vozBtn,.remote #autoBtn,.remote #bRestart,.remote #scrMsg,.remote .bar {display:none!important}
 .remote #now{order:2}
 .remote .pc-only{display:none!important}
 body.remote.bingo #now{order:-1}
@@ -197,7 +197,7 @@ body:not(.bingo) .b-only{display:none!important}
    <div class="k-only" id="offRow" hidden style="margin-top:6px"><div class="row" style="align-items:center;flex-wrap:nowrap;gap:8px"><button class="sm" id="oPlus" title="La letra va atrasada: que aparezca antes">« Antes</button><button class="sm" id="oNow" title="Tocalo justo cuando arranca a cantarse la línea: la letra se acomoda ahí">Empieza ahora</button><button class="sm" id="oMin" title="La letra va adelantada: que aparezca después">Después »</button></div><output id="oVal" class="note" style="display:block;margin-top:4px">Letra a tiempo</output></div>
    <div class="ctl">
     <div id="lBox" hidden><button class="sm" id="lPrev">◀ Línea</button><button class="sm" id="lNext">Línea ▶</button></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm k-only" id="vozBtn" aria-pressed="true">Voces: sí</button><button class="sm" id="fonBtn" aria-pressed="true" title="Un loop bajito cuando no suena ningún tema">Música de fondo: sí</button><button class="sm k-only" id="autoBtn" aria-pressed="false" title="Cuando alguien termina, ¿arranca solo el siguiente de la fila o esperás vos?">Siguiente: a mano</button></div>
+    <div class="fonRow" style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm k-only" id="vozBtn" aria-pressed="true">Voces: sí</button><button class="sm" id="fonBtn" aria-pressed="true" title="Un loop bajito cuando no suena ningún tema">Música de fondo: sí</button><button class="sm k-only" id="autoBtn" aria-pressed="false" title="Cuando alguien termina, ¿arranca solo el siguiente de la fila o esperás vos?">Siguiente: a mano</button></div>
     <div><label for="vol">Volumen</label><input type="range" id="vol" min="0" max="100" value="85"></div>
     <details class="more"><summary>Más ajustes</summary><div>
      <div><button class="sm" id="fMin" aria-label="Letra más chica">A−</button><output id="fVal">Letra 100%</output><button class="sm" id="fPlus" aria-label="Letra más grande">A+</button></div>
@@ -620,7 +620,7 @@ const fonOn=()=>{const c=fonCtx();if(!c||!FON.buf||FON.on)return;FON.on=true;con
 const fonOff=()=>{FON.t0=0;if(!FON.on)return;FON.on=false;const c=FON.ctx,s=FON.src,g=FON.g.gain,n=c.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(0,n+.9);setTimeout(()=>{try{s.stop()}catch(e){}},1000)};
 setInterval(()=>{if(!audioOk())return;if(!fonWant()){fonOff();return}if(FON.on)return;fonCtx();if(!FON.t0)FON.t0=Date.now();else if(Date.now()-FON.t0>=2500)fonOn()},250);/* entra tras 2,5 s de silencio */
 const fonShow=()=>{const y=fonSi();$('fonBtn').textContent='Música de fondo: '+(y?'sí':'no');$('fonBtn').setAttribute('aria-pressed',y)};fonShow();
-$('fonBtn').onclick=()=>{if(BINGO())S.fondoB=S.fondoB===false;else S.fondo=S.fondo===false;save();fonShow();if(!fonSi())fonOff()};
+$('fonBtn').onclick=()=>{if(BINGO())S.fondoB=S.fondoB===false;else S.fondo=S.fondo===false;S.cfgV=Date.now();save();fonShow();if(!fonSi())fonOff()};
 const autoShow=()=>{$('autoBtn').textContent='Siguiente: '+(S.auto?'solo':'a mano');$('autoBtn').setAttribute('aria-pressed',!!S.auto)};autoShow();
 $('autoBtn').onclick=()=>{S.auto=!S.auto;save();autoShow();if(!S.auto&&cur?.autoT){clearTimeout(cur.autoT);cur.autoT=0}renderNow()};
 const voz=(k,force)=>{const a=(S.voz||force)?VOZ[k==='f'?S.vozFin:k]:VOZ.ap;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
@@ -850,7 +850,7 @@ let AC=null;const thump=(t,v)=>{const o=AC.createOscillator(),g=AC.createGain();
 const beat1=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume?.();const t=AC.currentTime+.02,v=Math.max(.25,S.vol/100)*.9;thump(t,v);thump(t+.24,v*.7)}catch(e){}};
 const beatRun=me=>{if(S.vozBg!=='latido')return;let n=0;const go=()=>{if(cur!==me||me.mode!=='count'||n++>20)return;me.lb=performance.now();beat1();setTimeout(go,850)};go()};
 const bgSnd=force=>{if(S.vozBg==='latido'){if(force)beat1();return}if(ECO()){if(force){const L=ECOS[S.vozBg];playA(L[ecoN++%L.length])}return}if(S.vozBg==='subida'){if(force){const a=VOZ.subida;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}}return}const a=VOZ[S.vozBg];if(!a||(!S.voz&&!force))return;try{a.currentTime=0;a.volume=Math.max(.4,S.vol/100);a.play().catch(()=>{})}catch(e){}};
-const startNext=async()=>{if(!S.queue.length)return;fonOff();if(ed)closeEd();if(bfEng){bfStop();bfRender()}
+const startNext=async()=>{if(!S.queue.length)return;if(ECO()&&cur?.bingo&&cur.mode==='sing'&&!cur.eco&&!cur.userPaused){/* pasar a mano también hace el eco */const me=cur;me.eco=true;const v=S.vol/100,N=10;playA(BOOM[ecoN%BOOM.length]);for(let j=1;j<=N;j++)setTimeout(()=>{if(cur===me)me.eng.vol(v*Math.pow(1-j/N,2))},j*ECO_T*1000/N);setTimeout(()=>{if(cur===me)startNext()},ECO_T*1000+50);return}fonOff();if(ed)closeEd();if(bfEng){bfStop();bfRender()}
  if(cur){stopCur();if(cur.mode==='sing')S.done.push(cur.bingo?{...cur.it,bingo:true}:cur.it)}
  const it=S.queue[0];
  if(it.src==='sp'&&!spOn()){cur=null;renderQueue();renderNow();$('cfg').open=true;return say(sp.tok?'El reproductor de Spotify todavía no está listo. Esperá unos segundos o recargá la página.':'Spotify no está conectado. Conectalo en Configuración.')}
@@ -1058,8 +1058,8 @@ const mApply=m=>{const now=mVals();let so=false,ss=false,sc=false;
  mtSave();mSnap=null;mDiff();if(ss)save();if(so)saveOwn();if(sc){spSave();try{spRender()}catch(e){}}if(cur&&!cur.bingo&&S.loff){cur.off=S.loff[cur.it.uri]||cur.off}};
 const slim=x=>({bingo:x.bingo||undefined,id:x.id,who:x.who,src:x.src,uri:x.uri,title:x.title,artist:x.artist,dur:x.dur,lrc:x.lrc});
 /* ajustes del bingo: lo que toques en el celu o en la compu vale para los dos (gana el último cambio) */
-const CFGK=['bgG','bgDur','bgMin','bgPpl','bgFrom','vozBg','bgPl'];
-const cfgShow=()=>{for(const k of CFGK){const el=$(k);if(el&&S[k]!=null&&[...el.options].some(o=>o.value==S[k]))el.value=S[k]}try{vozT3Show()}catch(e){}$('bgN').value=Math.min(400,(+S.bgPpl||10)+5);bgEst();if(S.bgD&&INIT)bgCardsShow()};
+const CFGK=['bgG','bgDur','bgMin','bgPpl','bgFrom','vozBg','bgPl','fondo','fondoB'];
+const cfgShow=()=>{for(const k of CFGK){const el=$(k);if(el&&S[k]!=null&&[...el.options].some(o=>o.value==S[k]))el.value=S[k]}try{vozT3Show();fonShow()}catch(e){}$('bgN').value=Math.min(400,(+S.bgPpl||10)+5);bgEst();if(S.bgD&&INIT)bgCardsShow()};
 document.addEventListener('change',e=>{if(CFGK.includes(e.target.id)){S.cfgV=Date.now();save()}});
 const sendQ=()=>{syncQ.t=0;if(isRemote()&&!ROOM.gotQ)return;/* el celu no manda nada hasta recibir el estado de la compu: así una pestaña vieja del celu no pisa el modo ni la fila */ROOM.ver=Date.now();return send({t:'q',cfg:CFGK.reduce((o,k)=>(o[k]=S[k],o),{}),cfgV:S.cfgV||0,modo:S.modo,seq:S.seq,queue:S.queue.map(slim),done:[...S.done.filter(x=>x.bingo),...S.done.filter(x=>!x.bingo).slice(-10)].map(slim),bgD:S.bgD||'',bgV:S.bgV||0,bgL:S.bgList||[],bgB:S.bgB??null})};
 const syncQ=()=>{if(!ROOM.code||applying)return;clearTimeout(syncQ.t);syncQ.t=setTimeout(sendQ,250)};
