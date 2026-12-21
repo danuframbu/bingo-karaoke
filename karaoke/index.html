@@ -614,7 +614,7 @@ const fonCtx=()=>{if(!FON.ctx){const C=window.AudioContext||window.webkitAudioCo
 const fonSi=()=>BINGO()?S.fondoB!==false:S.fondo!==false;
 const fonWant=()=>!isRemote()&&fonSi()&&!ed&&!bfEng&&(!cur||cur.mode==='end'||(cur.mode==='count'&&!cur.bingo));/* silencio muerto: sin tema sonando (en pausa no) */
 const fonOn=()=>{const c=fonCtx();if(!c||!FON.buf||FON.on)return;FON.on=true;const s=c.createBufferSource();s.buffer=FON.buf;s.loop=true;s.connect(FON.g);s.start(0,Math.random()*FON.buf.duration);FON.src=s;
- const g=FON.g.gain,n=c.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(.3*S.vol/100,n+2.5)};
+ const g=FON.g.gain,n=c.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(.15*S.vol/100,n+2.5)};
 const fonOff=()=>{FON.t0=0;if(!FON.on)return;FON.on=false;const c=FON.ctx,s=FON.src,g=FON.g.gain,n=c.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(0,n+.9);setTimeout(()=>{try{s.stop()}catch(e){}},1000)};
 setInterval(()=>{if(!audioOk())return;if(!fonWant()){fonOff();return}if(FON.on)return;fonCtx();if(!FON.t0)FON.t0=Date.now();else if(Date.now()-FON.t0>=2500)fonOn()},250);/* entra tras 2,5 s de silencio */
 const fonShow=()=>{const y=fonSi();$('fonBtn').textContent='Música de fondo: '+(y?'sí':'no');$('fonBtn').setAttribute('aria-pressed',y)};fonShow();
