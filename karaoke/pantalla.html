@@ -47,6 +47,7 @@ h1,h2{font-family:Poppins,sans-serif;font-weight:800;margin:0;line-height:1.05;l
 #sTop>div{border:1px solid rgba(255,120,170,.7);background:rgba(30,0,10,.45);backdrop-filter:blur(6px);border-radius:99px;padding:.5em 1.2em;text-shadow:none}
 #sTop>div:empty{display:none}
 #sTop b{color:#fff;font-weight:700}
+#cov{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0}#cov[hidden]{display:none}#covI{max-height:62vh;max-width:80vw;border-radius:18px;box-shadow:0 0 0 2px rgba(255,255,255,.15),0 20px 80px rgba(0,0,0,.6);animation:covZ 30s ease-out both}@keyframes covZ{from{transform:scale(.94)}to{transform:scale(1.04)}}
 #ly{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh}
 .ln{max-width:92vw;transition:opacity .25s}
 .lp{font-size:calc(clamp(20px,2.8vw,46px)*var(--fs));color:var(--mute);opacity:.45;font-weight:500}
@@ -118,6 +119,7 @@ body:not(.sing) #sQr{display:none}
 <div class="v" id="s">
  <div id="sTop"><div id="sWho"></div><div class="r" id="sNext"></div></div>
  <div id="ly"></div>
+ <div id="cov" hidden><img id="covI" alt=""></div>
  <div id="sBar" hidden><i></i></div>
 </div>
 <div class="v" id="end"><div class="small">¡Un aplauso para</div><h1 id="eWho"></h1><div class="sub" id="eNext"></div></div>
@@ -160,7 +162,7 @@ const show=()=>{{const w=st.win;$('win').hidden=!w;if(w){$('win').classList.togg
  if(st.mode==='count'){$('cTop').textContent=st.bingo?'Bingo musical':'Ahora canta';$('count').classList.toggle('intro',!!st.intro);if(st.bingo&&st.intro){$('cWho').textContent='¡Arranca el bingo!';$('cSong').textContent='¡Que suene la música!'}else if(st.bingo){$('cWho').textContent='Tema '+(st.n||'');$('cSong').textContent='¿La tenés en tu cartón?'}else{$('cWho').textContent=st.who||st.title;$('cSong').textContent=st.who?`${st.title} · ${st.artist}`:st.artist}}
  if(st.mode==='sing'){$('sWho').innerHTML=st.who?`Canta <b>${esc(st.who)}</b> · ${esc(st.title)}`:`<b>${esc(st.title)}</b> · ${esc(st.artist)}`;
   if(st.bingo)$('sWho').innerHTML=st.title?`<b>${esc(st.title)}</b> · ${esc(st.artist)}`:`Tema <b>${st.n||''}</b> · ¿La tenés en tu cartón?`;
-  $('sNext').innerHTML=!st.bingo&&st.next?.length?`Sigue: <b>${esc(st.next[0])}</b>`:'';$('s').classList.toggle('plain',!st.sync);lastKey=''}
+  $('sNext').innerHTML=!st.bingo&&st.next?.length?`Sigue: <b>${esc(st.next[0])}</b>`:'';$('s').classList.toggle('plain',!st.sync);lastKey='';const im=st.img||'';$('cov').hidden=!im;$('ly').style.display=im?'none':'';if(im&&$('covI').getAttribute('src')!==im)$('covI').src=im}
  if(st.mode==='end'){$('eWho').textContent=(st.who||'todos')+'!';$('eNext').innerHTML=st.next?.length?`Sigue <b style="color:var(--lem)">${esc(st.next[0])}</b>`:''}};
 const now=()=>tm.pos+(tm.paused?0:(Date.now()-tm.at)/1000);
 let lastKey='';
